@@ -1,0 +1,100 @@
+/* 质量与来源、上下游模块的样式。类名前缀 qf-。 */
+.og .qf-box.fixed { height: 100%; }
+.og .qf-box.scroll { overflow: auto; }
+.og .qf-foot { margin: 6px 0 0; font-size: 12px; color: var(--sub); }
+.og .qf-link { color: var(--brand); font-size: inherit; padding: 0; }
+.og .qf-link:hover { text-decoration: underline; }
+.og .qf-link.on { font-weight: 600; }
+.og .nw { white-space: nowrap; }
+
+/* 识别方式分布 */
+.og .qf-methods { height: 100%; container-type: inline-size; }
+.og .qf-methods-in { height: 100%; display: flex; gap: 8px; align-items: stretch; }
+.og .qf-methods-chart { flex: 1; min-width: 0; min-height: 140px; }
+.og .qf-legend { flex: none; width: 200px; align-self: center; border-collapse: collapse; font-size: 12px; }
+.og .qf-legend th { text-align: left; font-weight: 500; color: var(--mute); font-size: 11px; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+.og .qf-legend td { padding: 2px 4px; }
+.og .qf-legend .r { text-align: right; }
+.og .qf-legend button { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; color: var(--ink2); font-size: 12px; text-align: left; }
+.og .qf-legend button i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.og .qf-legend tr.off { opacity: .4; }
+.og .qf-legend tr.off button { text-decoration: line-through; }
+@container (max-width: 520px) {
+  .og .qf-methods-in { flex-direction: column; }
+  .og .qf-legend { width: 100%; align-self: stretch; }
+}
+@container (max-width: 360px) { .og .qf-legend { display: none; } }
+
+/* 待确认关系 */
+.og .qf-pend { display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+.og .qf-pend-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; font-size: 12px; }
+.og .qf-pi { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; background: #fff; }
+.og .qf-pi.on { border-color: var(--brand); background: #f7fafd; }
+.og .qf-pi-t { font-weight: 600; font-size: 13px; color: var(--ink); padding: 0; text-align: left; }
+.og .qf-pi-t:hover { color: var(--brand); text-decoration: underline; }
+.og .qf-pi-ev { display: block; margin-top: 2px; color: var(--sub); }
+.og .qf-pi-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: 12px; }
+.og .qf-pi-act { display: flex; align-items: center; gap: 8px; flex: none; }
+.og .qf-conf { display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); }
+.og .qf-conf-bar { width: 90px; height: 5px; border-radius: 3px; background: var(--line2); overflow: hidden; }
+.og .qf-conf-bar i { display: block; height: 100%; background: #8C7AE6; }
+.og .qf-conf-bar.low i { background: #E08A2E; }
+.og .qf-pager { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.og .qf-reasons textarea { margin-top: 6px; }
+@media (max-width: 1100px) {
+  .og .qf-pi { flex-wrap: wrap; }
+  .og .qf-pi-act { width: 100%; justify-content: flex-start; }
+}
+
+/* 本体健康检查 */
+.og .qf-health { display: flex; gap: 16px; align-items: flex-start; padding: 2px; }
+.og .qf-hs { flex: none; width: 104px; padding: 14px 8px; border-radius: 6px; text-align: center; }
+.og .qf-hs b { display: block; font-size: 26px; line-height: 1.2; }
+.og .qf-hs small { color: inherit; }
+.og .qf-hs.warn { background: var(--amber-bg); color: var(--amber); }
+.og .qf-hs.ok { background: var(--green-bg); color: var(--green); }
+.og .qf-hl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.og .qf-hl li { display: flex; align-items: flex-start; gap: 10px; }
+.og .qf-hl li > i { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; flex: none; }
+.og .qf-hl li.ok > i { background: var(--green); }
+.og .qf-hl li.warn > i { background: #d98a1c; }
+.og .qf-hl li.info > i { background: var(--violet); }
+.og .qf-hl b { display: block; font-size: 13px; }
+.og .qf-hl small { display: block; color: var(--sub); }
+.og .qf-hl .btn { flex: none; }
+.og .qf-health.row { align-items: center; }
+.og .qf-health.row .qf-hl { flex-direction: row; flex-wrap: wrap; gap: 6px 18px; }
+
+/* 来源血缘 */
+.og .qf-lineage { height: 100%; display: flex; flex-direction: column; }
+.og .qf-lineage > .grow { flex: 1; min-height: 120px; }
+.og .qf-lineage .qf-foot { display: flex; gap: 12px; }
+
+/* 字段映射表 */
+.og .qf-map-tbl code { white-space: nowrap; }
+.og .qf-derived { display: inline-flex; align-items: baseline; gap: 6px; color: var(--ink2); white-space: nowrap; }
+.og .qf-derived small { color: var(--mute); font-family: var(--mono); font-size: 11px; }
+
+/* 上游 · 中台同步 */
+.og .qf-up { container-type: inline-size; }
+.og .qf-up-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@container (min-width: 1100px) { .og .qf-up.many .qf-up-grid { grid-template-columns: 1fr 1fr; } }
+.og .qf-upi { padding: 12px 14px; }
+.og .qf-upi-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.og .qf-upi-h b { font-size: 13px; }
+.og .qf-tag { font-size: 11px; color: var(--sub); background: var(--line2); border-radius: 3px; padding: 0 6px; line-height: 18px; }
+.og .qf-upi .og-kv dd { overflow-wrap: anywhere; }
+.og .qf-fold { display: block; margin-top: 8px; font-size: 12px; }
+.og .qf-up-foot { margin-top: 10px; }
+
+/* 下游 · 对外接口 */
+.og .qf-api td { vertical-align: top; }
+.og .qf-api tr:last-child td { border-bottom: 0; }
+.og .qf-addr { background: transparent; padding: 0; user-select: all; overflow-wrap: anywhere; white-space: normal; }
+.og .qf-note { display: block; color: var(--mute); font-size: 11px; margin-top: 2px; }
+.og .qf-sec { margin: 14px 0 6px; }
+.og .qf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.og .qf-chips button { background: var(--line2); color: var(--ink2); border-radius: 4px; padding: 3px 10px; font-size: 12px; }
+.og .qf-chips button.on { background: var(--brand-bg); color: var(--brand); }
+.og .qf-chips button.more { background: transparent; color: var(--brand); }
+.og .qf-consumer { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); max-width: 360px; }

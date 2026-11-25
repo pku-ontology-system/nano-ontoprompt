@@ -3,3 +3,4 @@
 .file-layout>.flexfill{overflow-x:auto}.page{min-width:0}.page>.resource-table{table-layout:fixed}.page>.resource-table td{overflow-wrap:anywhere}.resource-type{margin:18px 0;color:#7d92a4}
 
 .searchfilters{float:left;width:180px;border-right:1px solid #dce3e9;padding-right:18px}.searchfilters h3{display:flex;gap:8px;align-items:center;color:#627e93}.searchfilters .check{font-size:12px}.full-results-body{margin-left:208px;min-height:240px}.search-page:has(.searchfilters)>.key-guide{margin-left:208px}
+.module-host{min-width:0;background:#f5f6f7}
