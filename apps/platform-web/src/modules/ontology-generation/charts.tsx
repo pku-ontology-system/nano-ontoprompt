@@ -39,7 +39,10 @@ export function Cyto({ elements, styles, layout, options, onReady, className = '
     const { styles, layout, options } = cfg.current;
     const cy = cytoscape({ container: el.current!, elements, style: styles, layout: layout || { name: 'preset', fit: true, padding: 40 }, minZoom: .2, maxZoom: 3, wheelSensitivity: .25, boxSelectionEnabled: false, ...options });
     const off = ready.current?.(cy);
-    const ro = new ResizeObserver(() => cy.resize()); ro.observe(el.current!);
+    // 容器尺寸变了（网格格子刚排好、窗口缩放、进出全屏）就重新铺满
+    let size = el.current!.clientWidth + 'x' + el.current!.clientHeight;
+    const ro = new ResizeObserver(([e]) => { const k = Math.round(e.contentRect.width) + 'x' + Math.round(e.contentRect.height); if (k === size) return; size = k; cy.resize(); if (cy.nodes().length) cy.fit(undefined, 30); });
+    ro.observe(el.current!);
     return () => { ro.disconnect(); if (typeof off === 'function') off(); cy.destroy(); };
   }, [elements]);
   return <div ref={el} className={'og-cy ' + className} style={style} role="img" aria-label={label} />;

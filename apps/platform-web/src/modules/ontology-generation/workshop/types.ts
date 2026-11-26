@@ -2,7 +2,6 @@
 import type { ComponentType } from 'react';
 import type { Onto } from '../api';
 
-export type Zone = 'top' | 'tl' | 'tr' | 'bl' | 'br' | 'bottom';
 /** 高度：自适应 / 矮 220 / 中 380 / 高 540 */
 export type Height = 'xs' | 's' | 'm' | 'l';
 export const HEIGHT_PX: Record<Height, number | 'auto'> = { xs: 'auto', s: 220, m: 380, l: 540 };
@@ -14,8 +13,8 @@ export const GROUPS: Group[] = ['概览', '结构', '实例', '时间与变化',
     选中实例时必须同时带类型键 k，跟随类型的模块才能认出实例所属类型。实例星图找路径时发出 { path }（实例编号序列）。null 表示清空选中 */
 export type Pick = null | { k?: string; rel?: string; inst?: string; path?: string[] };
 
-/** 演示页上的一个模块。除 id、kind、zone、h 外，其余字段是该模块自己的配置项 */
-export interface WidgetCfg { id: string; kind: string; zone: Zone; h: Height; text?: string; sub?: string; type?: string; inst?: string; follow?: 'fixed' | 'pick'; [key: string]: unknown }
+/** 演示页上的一个模块：放在网格的第 r 行第 c 列（从 0 起），占 rs 行、cs 列。其余字段是该模块自己的配置项 */
+export interface WidgetCfg { id: string; kind: string; r: number; c: number; rs: number; cs: number; text?: string; sub?: string; type?: string; inst?: string; follow?: 'fixed' | 'pick'; [key: string]: unknown }
 
 export interface ModCtx {
   /** 这个演示页绑定的本体（演示页配置里的 ontology_id），不是本体总览当前选中的那个 */
@@ -24,7 +23,7 @@ export interface ModCtx {
   setPick: (p: Pick) => void;
   /** 编辑态还是查看态 */
   editing: boolean;
-  /** 模块内容区的高度；自适应时为 auto */
+  /** 模块内容区的高度（像素）。网格布局下总是数字；窄屏时也是固定高度 */
   height: number | 'auto';
   /** 当前企业键：hd / bf / lab */
   ent: string;
@@ -67,11 +66,14 @@ export interface ModuleDef {
   Component: ComponentType<{ w: WidgetCfg; ctx: ModCtx }>;
 }
 
+/** 一个企业的演示页：一屏的网格，最多 3 行 × 3 列，每格放一个模块，模块可以跨格 */
 export interface WsApp {
-  lv: 3; tpl: string; ver: number; saved: string;
+  lv: 4; tpl: string; ver: number; saved: string;
   /** 演示页绑定的本体（PRD 8.1.4 的 ontology_id） */
   ontology_id: string;
-  ratios: { up: string; low: string };
+  /** 页头的标题和一句说明 */
+  title: string; sub: string;
+  rows: number; cols: number;
   widgets: WidgetCfg[];
 }
 export interface WsState { ent: string; apps: Record<string, WsApp> }
