@@ -13,12 +13,15 @@
     "test:hardening": "node tests/hardening.cjs",
     "test:registry": "node tests/registry.cjs",
     "test:ci": "node tests/ci.cjs",
-    "test:demo": "node tests/demo.cjs"
+    "test:demo": "node tests/demo.cjs",
+    "test:ontology": "node tests/ontology.cjs"
   },
   "dependencies": {
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "lucide-react": "1.16.0"
+    "lucide-react": "1.16.0",
+    "echarts": "6.1.0",
+    "cytoscape": "3.35.0"
   },
   "devDependencies": {
     "typescript": "6.0.3",

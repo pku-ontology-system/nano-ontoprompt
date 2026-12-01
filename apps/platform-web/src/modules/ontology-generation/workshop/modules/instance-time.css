@@ -1,0 +1,80 @@
+/* 实例、时间与变化模块的样式。前缀 og-it-。 */
+
+/* 实例表格 */
+.og .og-it-tbl { display: flex; flex-direction: column; min-height: 0; }
+.og .og-it-scroll { flex: 1; min-height: 0; overflow: auto; }
+.og .og-it-tbl .og-tbl td:first-child { position: sticky; left: 0; background: #fff; }
+.og .og-it-tbl .og-tbl th:first-child { left: 0; z-index: 2; }
+.og .og-it-tbl .og-tbl tbody tr:hover td:first-child { background: #f7f9fb; }
+.og .og-it-tbl .og-tbl tr.on td, .og .og-it-tbl .og-tbl tr.on td:first-child { background: var(--brand-bg); }
+.og .og-it-tbl .og-tbl tr:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.og .og-it-sort { all: unset; cursor: pointer; color: inherit; font: inherit; }
+.og .og-it-sort:hover { color: var(--ink); }
+.og .og-it-sort:focus-visible { outline: 2px solid var(--brand); border-radius: 2px; }
+.og .og-it-alt { margin-left: 6px; color: var(--sub); font-size: 12px; }
+.og .og-it-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 10px; border-top: 1px solid var(--line2); color: var(--sub); font-size: 12px; }
+.og .og-it-pager { display: inline-flex; align-items: center; gap: 4px; }
+.og .og-it-pager .btn:disabled { opacity: .45; cursor: default; }
+.og .og-it-miss { margin: 6px 10px; padding: 6px 8px; border-radius: var(--r); background: var(--amber-bg); color: var(--amber); font-size: 12px; }
+
+/* 实例详情卡 */
+.og .og-it-card { padding: 12px 14px; overflow: auto; }
+.og .og-it-head { display: flex; align-items: center; gap: 10px; }
+.og .og-it-head > i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.og .og-it-head .grow { display: flex; flex-direction: column; }
+.og .og-it-head b { font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.og .og-it-head small { color: var(--sub); font-size: 12px; }
+.og .og-it-card h4 { margin: 14px 0 6px; font-size: 12px; font-weight: 600; }
+.og .og-it-rels { list-style: none; margin: 0; padding: 0; }
+.og .og-it-rels li > button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 100%; padding: 3px 2px; border-radius: 7px; cursor: pointer; font-size: 12.5px; color: var(--ink2); }
+.og .og-it-rels li > button:hover { background: #f3f6f9; }
+.og .og-it-rels li > button:focus-visible { outline: 2px solid var(--brand); }
+.og .og-it-rels li > button svg { color: var(--mute); flex: none; }
+.og .og-it-rels li > button .og-dot { margin: 0 4px 0 2px; }
+.og .og-it-rels b { margin-left: 4px; }
+.og .og-it-ids { margin: 2px 0 6px 38px; font-family: var(--mono); font-size: 11.5px; color: var(--sub); line-height: 1.6; }
+.og .og-it-other { padding: 3px 2px 3px 21px; font-size: 12.5px; color: var(--sub); }
+.og .og-it-none { margin: 0; font-size: 12px; }
+.og .og-it-late { margin-top: 12px; line-height: 1.6; }
+
+/* 邻居网络 */
+.og .og-it-nbr { position: relative; min-height: 0; }
+.og .og-it-back { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; background: #fff; }
+.og .og-it-back:disabled { opacity: .45; cursor: default; }
+.og .og-it-cap { position: absolute; right: 10px; top: 12px; font-size: 11px; color: var(--mute); pointer-events: none; }
+.og .og-it-empty { position: absolute; left: 0; right: 0; bottom: 14px; margin: 0; text-align: center; font-size: 12px; color: var(--sub); }
+.og .og-it-tip { position: absolute; transform: translate(-50%, calc(-100% - 12px)); padding: 3px 8px; border-radius: 7px; background: #172238; color: #fff; font-size: 11.5px; white-space: nowrap; pointer-events: none; z-index: 2; }
+
+/* 图表外框 */
+.og .og-it-chartbox { position: relative; display: flex; flex-direction: column; min-height: 0; }
+.og .og-it-chartbox > .og-chart { flex: 1; min-height: 0; }
+.og .og-it-chartnote { margin: 0 12px 6px; font-size: 12px; color: var(--sub); }
+.og .og-it-tshead { margin: 6px 12px 0; font-size: 12px; color: var(--ink2); }
+.og .og-it-tshead .sub { margin-left: 2px; }
+
+/* 变化日历图例 */
+.og .og-it-legend { position: absolute; right: 14px; bottom: 6px; display: flex; gap: 12px; align-items: center; font-size: 11px; color: var(--mute); }
+.og .og-it-legend span { display: inline-flex; align-items: center; gap: 3px; }
+.og .og-it-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.og .og-it-legend i.pre { background: #E6EAEE; }
+
+/* 版本记录 */
+.og .og-it-ver { overflow: auto; padding: 4px 14px 8px; }
+.og .og-it-ver ol { list-style: none; margin: 0; padding: 0; }
+.og .og-it-ver ol > li { border-bottom: 1px solid var(--line2); }
+.og .og-it-ver ol > li > button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 44px 48px 1fr; gap: 8px; width: 100%; padding: 8px 2px; cursor: pointer; font-size: 13px; }
+.og .og-it-ver ol > li > button:hover { background: #f7f9fb; }
+.og .og-it-ver ol > li > button:focus-visible { outline: 2px solid var(--brand); }
+.og .og-it-ver b { color: var(--brand); }
+.og .og-it-ver time { color: var(--mute); font-size: 12px; }
+.og .og-it-ver li.top span { font-weight: 600; }
+.og .og-it-ver li.fresh { animation: og-it-flash 1.5s ease-out; }
+@keyframes og-it-flash { 0% { background: #fff4c2; } 100% { background: transparent; } }
+.og .og-it-verd { margin: 0 0 8px 52px; padding: 6px 10px; background: #f7f9fa; border-radius: var(--r); font-size: 12px; color: var(--ink2); }
+.og .og-it-verd ul { margin: 0 0 4px; padding-left: 0; list-style: none; }
+.og .og-it-verd small { color: var(--mute); }
+.og .og-it-more { margin-top: 6px; }
+
+@media (max-width: 1100px) {
+  .og .og-it-ver ol > li > button { grid-template-columns: 40px 44px 1fr; }
+}

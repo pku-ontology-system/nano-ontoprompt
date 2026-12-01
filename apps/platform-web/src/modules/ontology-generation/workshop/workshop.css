@@ -1,0 +1,86 @@
+/* 演示搭建：一屏网格大屏 */
+.og .og-ws { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-height: 420px; background: var(--bg); box-sizing: border-box; }
+.og .og-ws.full { position: fixed; inset: 0; z-index: 60; height: 100vh; padding: 12px 16px; }
+
+/* 页头：标题 · 本体与状态 · 操作 */
+.og .og-ws-head { display: flex; align-items: center; gap: 14px; flex: none; min-height: 44px; flex-wrap: wrap; }
+.og .og-ws-titles { min-width: 0; flex: 1 1 260px; display: flex; flex-direction: column; }
+.og .og-ws-titles h1 { margin: 0; font-size: 24px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.og .og-ws.full .og-ws-titles h1 { font-size: 24px; }
+.og .og-ws-titles p { margin: 0; font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+main[data-route] .og .og-ws-in-t { font-size: 15px; font-weight: 600; min-height: 28px; }
+main[data-route] .og .og-ws-in-s { font-size: 12px; min-height: 24px !important; margin-top: 3px; }
+.og .og-ws-meta { display: flex; align-items: center; gap: 8px; flex: none; }
+.og .og-ws-onto { font-weight: 600; }
+.og .og-ws-meta small { font-size: 11px; }
+.og .og-ws-ctl { display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap; }
+main[data-route] .og .og-ws-ctl select { width: auto; min-height: 30px; }
+.og .og-ws-ctl .btn { min-height: 30px; padding: 4px 11px; }
+.og .og-ws-grid-ctl { display: inline-flex; align-items: center; gap: 4px; color: var(--sub); font-size: 12px; }
+
+/* 主体：编辑时左边模块库，右边网格 */
+.og .og-ws-body { flex: 1; min-height: 0; display: flex; gap: 10px; }
+.og .og-ws-grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 8px; }
+
+/* 格子 */
+.og .og-ws-cell { background: #fff; border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; transition: box-shadow .3s; }
+.og .og-ws-cell.bare { background: transparent; border-color: transparent; }
+.og .og-ws.editing .og-ws-cell { border: 1px dashed #9caec5; }
+.og .og-ws-cell.flash { box-shadow: 0 0 0 3px rgba(47, 108, 246, .35); }
+.og .og-ws-cell-h { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 10px; border-bottom: 1px solid var(--line2); min-height: 30px; flex: none; }
+.og .og-ws-cell-h b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.og .og-ws.full .og-ws-cell-h b { font-size: 13.5px; }
+.og .og-ws.editing .og-ws-cell-h { cursor: grab; flex-wrap: wrap; row-gap: 4px; }
+.og .og-ws-grip { color: var(--mute); flex: none; }
+.og .og-ws-follow { color: var(--brand); background: var(--brand-bg); padding: 0 6px; border-radius: 7px; font-size: 11px; white-space: nowrap; }
+.og .og-ws-tools { margin-left: auto; display: flex; align-items: center; gap: 3px; flex-wrap: wrap; cursor: default; }
+main[data-route] .og .og-ws-tools select { width: auto; max-width: 150px; min-height: 24px; font-size: 11.5px; padding: 0 3px; }
+.og .og-ws-tools .ic-btn { width: 24px; height: 24px; }
+.og .og-ws-tools .ic-btn:disabled { opacity: .35; }
+.og .og-ws-tools .del:hover { color: var(--red); background: var(--red-bg); }
+.og .og-ws-cell-b { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.og .og-ws-cell-b > * { flex: 1; min-height: 0; }
+
+/* 空格 */
+.og .og-ws-slot { border: 1px dashed transparent; border-radius: 10px; min-height: 0; }
+.og .og-ws.editing .og-ws-slot { border-color: #c3d2df; background: rgba(47, 108, 246, .03); display: grid; place-items: center; }
+.og .og-ws-slot.on { border-color: var(--brand) !important; background: var(--brand-bg) !important; }
+.og .og-ws-slot button { color: var(--sub); font-size: 12px; padding: 8px 12px; border-radius: 7px; }
+.og .og-ws-slot button:hover { color: var(--brand); background: #fff; }
+
+/* 模块库 */
+.og .og-ws-lib { width: 240px; flex: none; padding: 10px; overflow: auto; min-height: 0; }
+.og .og-ws-lib-h { display: flex; flex-direction: column; margin-bottom: 6px; }
+.og .og-ws-lib-h small { font-size: 11px; }
+.og .og-ws-lib-where { font-size: 12px; color: var(--brand); background: var(--brand-bg); border-radius: 7px; padding: 6px 8px; margin: 0 0 8px; }
+.og .og-ws-lib-where.full { color: var(--amber); background: var(--amber-bg); }
+.og .og-ws-q { margin: 0 0 4px; }
+.og .og-ws-lib-g h4 { margin: 12px 0 5px; font-weight: 600; }
+.og .og-ws-lib-it { display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 6px 8px; margin-bottom: 4px; }
+.og .og-ws-lib-it:hover { border-color: var(--brand); background: #f2f5f9; }
+.og .og-ws-lib-it b { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12.5px; }
+.og .og-ws-lib-it span { font-size: 11.5px; color: var(--sub); line-height: 1.4; }
+.og .og-ws-lib-it em.tag { font-style: normal; font-size: 10px; font-weight: 500; padding: 0 5px; border-radius: 7px; background: var(--line2); color: var(--sub); }
+.og .og-ws-lib-it em.tag.ok { background: var(--green-bg); color: var(--green); }
+.og .og-ws-lib-it em.tag.v2 { background: var(--brand-bg); color: var(--brand); }
+.og .og-ws-lib-it.used { opacity: .6; background: var(--line2); }
+
+/* 模板 */
+.og-ws-tip { color: #65748a; font-size: 13px; }
+.og-ws-tpls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+.og-ws-tpl { text-align: left; border: 1px solid #e0e5ec; border-radius: 10px; background: #fff; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.og-ws-tpl:hover, .og-ws-tpl.on { border-color: #2f6cf6; background: #f2f5f9; }
+.og-ws-tpl span { color: #65748a; font-size: 12px; }
+.og-ws-mini { display: grid; gap: 3px; margin-top: 4px; }
+.og-ws-mini i { display: flex; align-items: center; font-style: normal; font-size: 10.5px; color: #2355c8; background: #e9f0ff; border-radius: 7px; padding: 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 窄屏：网格改成一列、每格固定高度，页面可以上下滚动 */
+@media (max-width: 1100px) {
+  .og .og-ws { height: auto !important; }
+  .og .og-ws-body { flex-direction: column; }
+  .og .og-ws-lib { width: 100%; max-height: 300px; }
+  .og .og-ws-grid { grid-template-columns: 1fr !important; grid-template-rows: none !important; grid-auto-rows: 340px; }
+  .og .og-ws-grid > * { grid-row: auto !important; grid-column: auto !important; }
+  .og .og-ws-slot { display: none !important; }
+  .og-ws-tpls { grid-template-columns: 1fr 1fr; }
+}

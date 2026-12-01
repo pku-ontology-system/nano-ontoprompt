@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Context, Link, type AppContext } from './context';
 import { date, notices, PLATFORM_NAME, readState, resourceHref, resourceIcon, storageKey, toolHref, tools, type Resource, type State } from './model';
+import { withModuleResources } from './modules';
 import { Icon, Modal, Button } from './ui';
 import { Home, Portal, Files, GlobalSearch, Recent, Notifications, Updates, Workbench, Templates, Settings, Admin, ToolPage, ResourceError } from './pages';
 export default function App() {
     const [initial] = useState(readState);
-    const [state, setState] = useState(initial.state);
+    const [state, setState] = useState(() => withModuleResources(initial.state));
     const stateRef = useRef(state);
     stateRef.current = state;
     const [path, setPath] = useState(() => location.hash.slice(1) || '/home');
@@ -85,8 +86,8 @@ export default function App() {
     } }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [path, go, update]);
     useEffect(() => { const sync = (e: StorageEvent) => { if (e.key === storageKey) {
         const next = readState();
-        stateRef.current = next.state;
-        setState(next.state);
+        stateRef.current = withModuleResources(next.state);
+        setState(stateRef.current);
         if (next.warning) {
             setStorageIssue(true);
             setMessage(next.warning);
