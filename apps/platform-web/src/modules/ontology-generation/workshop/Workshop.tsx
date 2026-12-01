@@ -4,11 +4,12 @@ import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState, t
 import { ArrowDownToLine, ArrowRightToLine, Copy, GripVertical, Maximize2, Minimize2, Shrink, X } from 'lucide-react';
 import { useApp } from '../../../context';
 import { Button, Modal } from '../../../ui';
-import { clock } from '../api';
+import { clock, type ExtraSource } from '../api';
 import { Pill, Quiet } from '../bits';
+import { ontoHref } from '../resources';
 import { useLive, useOg, type OgState } from '../store';
 import { MOD, MODULE_LIST } from './registry';
-import { GROUPS, type ModCtx, type ModuleDef, type Pick, type WidgetCfg, type WsApp } from './types';
+import { GROUPS, type ModCtx, type ModuleDef, type Opt, type Pick as PickSel, type WidgetCfg, type WsApp } from './types';
 import './workshop.css';
 
 export const ENTS: [string, string][] = [['hd', '华东动力工厂'], ['bf', '北方能源公司'], ['lab', '实验室演示']];
@@ -53,10 +54,13 @@ function fits(a: WsApp, x: Rect, except?: string) {
 }
 const emptySlots = (a: WsApp) => { const used = new Set(a.widgets.flatMap(cellsOf)); const out: Slot[] = []; for (let r = 0; r < a.rows; r++) for (let c = 0; c < a.cols; c++) if (!used.has(r + ',' + c)) out.push({ r, c }); return out; };
 
+/** 配置的值已经不在可选项里（例如类型被移出本体）：下拉框要照实显示，不能看起来选中了第一项 */
+const missingOpt = (o: Opt, w: WidgetCfg, onto: ModCtx['onto'], extra: ExtraSource[]) => typeof w[o.key] === 'string' && !o.choices({ onto, extra }).some(([v]) => v === w[o.key]);
+
 /** 跟随选中的设置：模块有「follow」配置项时按配置，否则只要模块声明了跟随就跟随 */
 function follows(m: ModuleDef, w: WidgetCfg, onto: ModCtx['onto']) {
-  if (!m.follows) return false; const opt = m.opts?.find(o => o.key === 'follow');
-  return !opt || (w.follow ?? opt.def({ onto })) !== 'fixed';
+  if (!m.follows) return false; const opt = m.opts?.find(o => o.key === 'follow' || (o.key === 'target' && m.k === 'time'));
+  return !opt || (w[opt.key] ?? opt.def({ onto })) !== 'fixed';
 }
 
 // ---------- 单个模块出错时不影响整页 ----------
@@ -78,7 +82,7 @@ export default function Workshop() {
   useLive(cur ? onto.id : undefined);
 
   const [editing, setEditing] = useState(false);
-  const [pick, setPick] = useState<Pick>(null);
+  const [pick, setPick] = useState<PickSel>(null);
   const [hist, setHist] = useState<string[]>([]);
   const [q, setQ] = useState('');
   const [slot, setSlot] = useState<Slot | null>(null);
@@ -87,11 +91,12 @@ export default function Workshop() {
   const [full, setFull] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { setPick(null); setHist([]); setSlot(null); }, [ent, cur?.ontology_id]);
+  useEffect(() => () => { if (document.fullscreenElement) void document.exitFullscreen(); }, []);
   // 页面高度：从页面顶端到窗口底部，网格占满剩下的空间，不出现上下滚动
   const [top, setTop] = useState(0);
   const ready = !!cur;
-  useLayoutEffect(() => { const f = () => { if (root.current && !document.fullscreenElement) setTop(root.current.getBoundingClientRect().top + window.scrollY); }; f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, [ready]);
-  useEffect(() => { const f = () => setFull(!!root.current && document.fullscreenElement === root.current); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
+  useLayoutEffect(() => { const f = () => { if (root.current && !document.fullscreenElement) setTop(root.current.getBoundingClientRect().top + window.scrollY); }; f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, [ready, app.path]); // 地址变化时，上方的「返回来源」条可能出现或消失
+  useEffect(() => { const f = () => setFull(!!root.current && document.fullscreenElement === document.documentElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
 
   /** 改当前企业的演示页；先记一步撤销 */
   const change = useCallback((fn: (a: WsApp) => void, undoable = true) => {
@@ -120,10 +125,16 @@ export default function Workshop() {
     change(a => { a.rows = rows; a.cols = cols; a.widgets = a.widgets.filter(w => w.r < rows && w.c < cols).map(w => ({ ...w, rs: Math.min(w.rs, rows - w.r), cs: Math.min(w.cs, cols - w.c) })); });
     if (out.length) app.toast(`网格变小，${out.map(w => '「' + MOD[w.kind].name + '」').join('')}放不下，已移出（可以撤销）`);
   };
-  const undo = () => { const last = hist[hist.length - 1]; if (!last) return; const h = JSON.parse(last); setHist(hist.slice(0, -1)); mutate(d => { Object.assign(d.ws.apps[d.ws.ent], h); }); app.toast('已撤销'); };
+  const undo = () => { const last = hist[hist.length - 1]; if (!last) return; const h: Pick<WsApp, 'widgets' | 'rows' | 'cols' | 'tpl' | 'title' | 'sub'> = JSON.parse(last); setHist(hist.slice(0, -1)); mutate(d => {
+    const a = d.ws.apps[d.ws.ent]; const text = new Map(a.widgets.map(w => [w.id, w.text]));
+    // 文字不算一步操作：撤销布局时，后来写的标题和文字说明要留下。换模板会连标题一起换，撤销时一起还原
+    const keep = a.tpl === h.tpl ? { title: a.title, sub: a.sub } : {};
+    Object.assign(a, h, keep); a.widgets.forEach(w => { if (typeof text.get(w.id) === 'string') w.text = text.get(w.id); });
+  }); app.toast('已撤销'); };
   const saveApp = () => { mutate(d => { const a = d.ws.apps[d.ws.ent]; a.ver++; a.saved = '11-17 ' + clock(); }); setEditing(false); setHist([]); setSlot(null); app.toast(`已保存为 v${cur.ver + 1}，「${entName}」的人员打开就是这个样子`); };
   const setEnt = (k: string) => { mutate(d => { d.ws.ent = k; }); setHist([]); app.toast(`已切换到「${ENTS.find(x => x[0] === k)![1]}」的演示页`); };
-  const toggleFull = () => { if (document.fullscreenElement) void document.exitFullscreen(); else root.current?.requestFullscreen().catch(() => app.toast('浏览器不允许全屏。可以按 F11 或把窗口最大化')); };
+  // 整个页面进入全屏，演示页盖住其余部分。只把演示页放进全屏的话，平台的提示条在它外面，看不见
+  const toggleFull = () => { if (document.fullscreenElement) void document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => app.toast('浏览器不允许全屏。可以按 F11 或把窗口最大化')); };
   /** 拖一个模块到别处：空格就移过去（放得下时保留跨格），落在别的模块上就互换位置 */
   const drop = (id: string, target: Slot | string) => {
     const w = cur.widgets.find(x => x.id === id); if (!w) return;
@@ -141,7 +152,7 @@ export default function Workshop() {
     onto, pick, editing, ent, height, setPick,
     setCfg: patch => change(a => { const x = a.widgets.find(y => y.id === w.id); if (x) Object.assign(x, patch); }, !(('text' in patch) || ('sub' in patch))),
     setOntology: id => { change(a => { a.ontology_id = id; }); setPick(null); },
-    goTab: tab => { if (document.fullscreenElement) void document.exitFullscreen(); app.query({ tab }); },
+    goTab: tab => { if (document.fullscreenElement) void document.exitFullscreen(); app.go(app.source(ontoHref(onto.id, tab))); },
   });
 
   return <div ref={root} className={'og-ws' + (editing ? ' editing' : '') + (full ? ' full' : '')} style={full ? undefined : { height: `calc(100vh - ${Math.max(0, top)}px)` }}>
@@ -209,7 +220,7 @@ function Library({ q, setQ, add, count, canAdd, free, slot }: { q: string; setQ:
 
 // ---------- 一个格子里的模块 ----------
 function Cell({ w, cur, editing, flash, onto, ctxFor, change, drop, toast, free }: { w: WidgetCfg; cur: WsApp; editing: boolean; flash: boolean; onto: ModCtx['onto']; ctxFor: (w: WidgetCfg, h: number) => ModCtx; change: (fn: (a: WsApp) => void, undoable?: boolean) => void; drop: (id: string, t: Slot | string) => void; toast: (t: string) => void; free: Slot[] }) {
-  const m = MOD[w.kind];
+  const m = MOD[w.kind]; const { extra } = useOg().state;
   const body = useRef<HTMLDivElement>(null); const [h, setH] = useState(200);
   useLayoutEffect(() => { const el = body.current; if (!el) return; const ro = new ResizeObserver(() => setH(Math.max(60, Math.round(el.clientHeight)))); ro.observe(el); return () => ro.disconnect(); }, []);
   const set = (patch: Partial<WidgetCfg>) => change(a => { const x = a.widgets.find(y => y.id === w.id); if (x) Object.assign(x, patch); });
@@ -226,7 +237,8 @@ function Cell({ w, cur, editing, flash, onto, ctxFor, change, drop, toast, free 
       {!editing && follows(m, w, onto) && <small className="og-ws-follow">跟随选中</small>}
       {editing && <div className="og-ws-tools">
         {(m.opts || []).map(o => <select key={o.key} title={o.label} aria-label={m.name + o.label} value={String(w[o.key] ?? o.def({ onto }))} onChange={e => set({ [o.key]: e.target.value })}>
-          {o.choices({ onto }).map(([v, l]) => <option key={v} value={v}>{o.label}：{l}</option>)}</select>)}
+          {missingOpt(o, w, onto, extra) && <option value={String(w[o.key])} disabled>{o.label}：已不在本体里</option>}
+          {o.choices({ onto, extra }).map(([v, l]) => <option key={v} value={v}>{o.label}：{l}</option>)}</select>)}
         <button className="ic-btn" title="向右多占一格" aria-label={m.name + '向右多占一格'} disabled={!canRight} onClick={() => set({ cs: w.cs + 1 })}><ArrowRightToLine size={14} /></button>
         <button className="ic-btn" title="向下多占一格" aria-label={m.name + '向下多占一格'} disabled={!canDown} onClick={() => set({ rs: w.rs + 1 })}><ArrowDownToLine size={14} /></button>
         {(w.rs > 1 || w.cs > 1) && <button className="ic-btn" title="缩回一格" aria-label={m.name + '缩回一格'} onClick={() => set({ rs: 1, cs: 1 })}><Shrink size={14} /></button>}

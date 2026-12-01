@@ -19,11 +19,17 @@
 .og input[type=range] { accent-color: var(--brand); }
 
 /* 页面骨架 */
-.og-page { padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.og-page { padding: 28px 32px 48px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .og-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
 .og-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .og-head h1 { margin: 0; font-size: 20px; }
 .og-head p { margin: 2px 0 0; color: var(--sub); }
+
+/* 页头：在平台 page-title 的基础上补操作区 */
+.og .og-ph { margin: 0; flex-wrap: wrap; }
+.og .og-ph .module-title { min-width: 0; }
+.og-ph-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.og-ph-eyebrow { color: var(--brand); font-size: 12px; }
 
 /* 按钮补充（平台 .btn 之外） */
 .og .btn.sm { min-height: 28px; padding: 3px 10px; font-size: 12px; }
@@ -84,4 +90,4 @@
 .og-chart, .og-cy { width: 100%; height: 100%; min-height: 120px; }
 .og-scroll { height: 100%; overflow: auto; }
 
-@media (max-width: 1100px) { .og-page { padding: 14px 12px 32px; } }
+@media (max-width: 1100px) { .og-page { padding: 20px 16px 32px; } }

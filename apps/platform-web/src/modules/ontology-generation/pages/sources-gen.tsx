@@ -4,10 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type cytoscape from 'cytoscape';
 import { Check } from 'lucide-react';
 import { Modal } from '../../../ui';
+import { PageHead } from '../PageHead';
+import { ontoHref } from '../resources';
 import { useApp } from '../../../context';
 import { Cyto } from '../charts';
 import { Pill } from '../bits';
-import { KIND_CN, clock, fmt, relKey, type Onto } from '../api';
+import { trimFeed, KIND_CN, clock, fmt, relKey, type Onto } from '../api';
 import { RELS, TABLE_LABEL, TODAY, TYPES, type Rel, type Source, type Table, type TableKind, type TypeDef } from '../data';
 import { useOg, type OgState } from '../store';
 
@@ -216,7 +218,7 @@ function commit(d: OgState, P: Plan, opt: GenOpt) {
     const have = new Set(o.customRels.map(relKey)); o.customRels = o.customRels.concat(P.customRels.filter(r => !have.has(relKey(r))));
     o.dynamic = o.dynamic || opt.dyn; o.updated = clock(); o.ver += 1;
     const text = `合并 ${P.tables.length} 张表${added.length ? '，新增「' + added.map(k => P.def(k).name).join('」「') + '」' : ''}`;
-    o.versions.unshift({ ver: o.ver, at, text }); o.feed.unshift([clock(), text, 'schema']); o.feed = o.feed.slice(0, 40);
+    o.versions.unshift({ ver: o.ver, at, text }); o.feed.unshift([clock(), text, 'schema']); o.feed = trimFeed(o.feed);
     d.cur = o.id; return { id: o.id, name: o.name, merged: true };
   }
   const text = `首次生成：${P.types.length} 个实体类型、${P.rels.length} 条关系`;
@@ -376,13 +378,12 @@ export function GenRun({ list, opt, onExit }: { list: PickItem[]; opt: GenOpt; o
   });
   const S = P.stats;
   return <div className="og-page og-gen">
-    <div className="og-head">
-      <div className="grow"><div className="og-gen-eyebrow">{g.done ? '生成完成' : '正在生成'}</div><h1>{opt.name}</h1>
-        <p>{P.tables.length} 张表 · {P.tables.some(x => x.kind === 'ts') ? '普通 + 时序' : '普通'}{opt.dyn ? ' · 动态（持续更新）' : ''}{opt.target !== 'new' ? ' · 合并到已有本体' : ''} · 开始于 {g.startedAt}</p></div>
+    <PageHead icon="Database" eyebrow={g.done ? '生成完成' : '正在生成'} title={opt.name}
+      desc={<>{P.tables.length} 张表 · {P.tables.some(x => x.kind === 'ts') ? '普通 + 时序' : '普通'}{opt.dyn ? ' · 动态（持续更新）' : ''}{opt.target !== 'new' ? ' · 合并到已有本体' : ''} · 开始于 {g.startedAt}</>}>
       <div className="og-src-actions">{g.done
-        ? <><button type="button" className="btn" onClick={onExit}>返回数据源</button><button type="button" className="btn primary" onClick={() => app.query({ tab: '本体总览' })}>去本体总览查看</button></>
+        ? <><button type="button" className="btn" onClick={onExit}>返回数据源</button><button type="button" className="btn primary" onClick={() => app.go(app.source(ontoHref(state.cur)))}>去本体总览查看</button></>
         : <button type="button" className="btn og-gen-stop" onClick={stop}>停止</button>}</div>
-    </div>
+    </PageHead>
     <div className="og-gen-grid">
       <div className="og-card og-gen-steps">
         <ol>{STEPS.map(s => {

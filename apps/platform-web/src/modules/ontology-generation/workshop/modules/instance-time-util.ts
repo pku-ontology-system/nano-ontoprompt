@@ -53,8 +53,11 @@ export function pickedInst(ctx: ModCtx): InstNode | undefined {
 export function useShownInst(ctx: ModCtx, w: WidgetCfg, follow: boolean): { id: string; node: InstNode | undefined } {
   const picked = follow ? pickedInst(ctx)?.id ?? null : null;
   const [kept, setKept] = useState<string | null>(picked);
-  if (picked && picked !== kept) setKept(picked);
   const cfg = w.inst ?? defaultInst(ctx.onto);
+  // 改了「未选中时」的配置：丢掉记住的实例，马上显示新配置的
+  const [cfgSeen, setCfgSeen] = useState(cfg);
+  if (cfg !== cfgSeen) { setCfgSeen(cfg); setKept(null); }
+  else if (picked && picked !== kept) setKept(picked);
   const m = nodeMap(ctx.onto);
   const id = follow ? picked ?? (kept && m.has(kept) ? kept : cfg) : cfg;
   return { id, node: m.get(id) };

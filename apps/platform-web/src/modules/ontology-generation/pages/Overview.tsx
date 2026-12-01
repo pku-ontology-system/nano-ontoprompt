@@ -5,6 +5,11 @@ import { Search } from 'lucide-react';
 import { useApp } from '../../../context';
 import { sample, typeDef } from '../api';
 import { useLive, useOg } from '../store';
+import { ontoHref, ontoIdOf, resourceIdOf } from '../resources';
+import { useSession } from '../session';
+import { PageHead } from '../PageHead';
+import { Button } from '../../../ui';
+import { Star } from '../../../pages';
 import { OntoBar } from '../views/OntoBar';
 import { DriftBanner } from '../views/DriftBanner';
 import { DetailPanel, type GoView } from '../views/DetailPanel';
@@ -22,12 +27,13 @@ const isView = (v: string | null): v is View => VIEWS.some(x => x[0] === v);
 
 export default function Overview() {
   const app = useApp();
-  const { mutate, onto } = useOg();
-  const o = onto();
+  const { onto } = useOg();
+  const o = onto(ontoIdOf(app.params.get('resource')) || undefined);
+  const res = app.state.resources.find(r => r.id === resourceIdOf(o.id));
   useLive(o.id);
   const param = app.params.get('view');
   const view: View = isView(param) ? param : 'type';
-  const [pick, setPick] = useState<Pick>(null);
+  const [pick, setPick] = useSession<Pick>('pick:' + o.id, null);
   const [q, setQ] = useState('');
 
   const setView = (v: View) => app.query({ view: v });
@@ -44,7 +50,11 @@ export default function Overview() {
   const props = { onto: o, pick, onPick: setPick };
   return (
     <div className="og-page og-v-page">
-      <section className="og-card"><OntoBar onto={o} onSwitch={id => { mutate(d => { d.cur = id; }); setPick(null); }} /></section>
+      <PageHead icon="Network" title="本体总览" desc={`${res?.name || o.name} · v${o.ver}${res ? ' · ' + res.project : ''}`}>
+        {res && <Star id={res.id} name={res.name} />}
+        <Button onClick={() => app.go(app.source(ontoHref(o.id, '数据源')))}>查看数据源</Button>
+      </PageHead>
+      <section className="og-card"><OntoBar onto={o} onSwitch={id => app.query({ resource: resourceIdOf(id) })} /></section>
       <DriftBanner onto={o} onApplied={() => { if (view !== 'struct') setPick({ k: 'mt' }); }} />
       <div className="og-v-vtabs">
         <div className="og-v-tabs" role="tablist" aria-label="视图">

@@ -19,11 +19,12 @@
 .og .qf-legend button i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .og .qf-legend tr.off { opacity: .4; }
 .og .qf-legend tr.off button { text-decoration: line-through; }
+/* 窄格子：图在上、图例在下，放不下时整块滚动，图例不隐藏 */
 @container (max-width: 520px) {
-  .og .qf-methods-in { flex-direction: column; }
+  .og .qf-methods-in { flex-direction: column; overflow: auto; }
+  .og .qf-methods-chart { flex: 1 0 140px; }
   .og .qf-legend { width: 100%; align-self: stretch; }
 }
-@container (max-width: 360px) { .og .qf-legend { display: none; } }
 
 /* 待确认关系 */
 .og .qf-pend { display: flex; flex-direction: column; gap: 8px; padding: 2px; }

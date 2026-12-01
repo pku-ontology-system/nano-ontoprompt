@@ -19,6 +19,8 @@ export function DriftBanner({ onto, quiet = false, onApplied }: {
   const app = useApp();
   const [step, setStep] = useState(-1);
   const busy = step >= 0;
+  // 开始更新时记下是哪个本体；中途切换本体，结果仍写回原来那个
+  const target = useRef(onto.id);
   const ref = useRef({ id: onto.id, busy, onApplied, toast: app.toast }); ref.current = { id: onto.id, busy, onApplied, toast: app.toast };
 
   // 三步进度：每 0.6 秒前进一步，走完后写入
@@ -27,12 +29,12 @@ export function DriftBanner({ onto, quiet = false, onApplied }: {
     const t = setTimeout(() => {
       if (step < STEPS.length - 1) { setStep(step + 1); return; }
       setStep(-1);
-      if (mutate(d => actions.applyDrift(d, onto.id))) { ref.current.toast('「维保记录」新增属性「备注」'); ref.current.onApplied?.(); }
+      if (mutate(d => actions.applyDrift(d, target.current))) { ref.current.toast('「维保记录」新增属性「备注」'); ref.current.onApplied?.(); }
     }, 600);
     return () => clearTimeout(t);
-  }, [step, mutate, onto.id]);
+  }, [step, mutate]);
   // 更新过程中离开页面：不中断，直接写入结果
-  useEffect(() => () => { if (ref.current.busy) mutate(d => actions.applyDrift(d, ref.current.id)); }, [mutate]);
+  useEffect(() => () => { if (ref.current.busy) mutate(d => actions.applyDrift(d, target.current)); }, [mutate]);
 
   if (onto.drift !== 'open' && !busy) return quiet ? <div className="og-v-bnquiet">数据源结构没有变化。出现变化时，这里会提示是否更新本体。</div> : null;
   // 变化来自哪个数据源：本体用到的、含有 dwd_maintenance 的那个
@@ -55,7 +57,7 @@ export function DriftBanner({ onto, quiet = false, onApplied }: {
       </div>
       <div className="og-v-bnbtns">
         <button type="button" className="btn ghost" onClick={() => { if (mutate(d => actions.ignoreDrift(d, onto.id))) app.toast('已忽略。以后需要时可以在数据源里重新生成'); }}>忽略</button>
-        <button type="button" className="btn primary" onClick={() => setStep(0)}>更新本体</button>
+        <button type="button" className="btn primary" onClick={() => { target.current = onto.id; setStep(0); }}>更新本体</button>
       </div>
     </div>
   );

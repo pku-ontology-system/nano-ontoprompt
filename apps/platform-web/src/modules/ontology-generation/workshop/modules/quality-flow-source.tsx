@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { allSources, attrTable, srcTables, typeAttrs, typeDef, typeName, type ExtraSource, type Onto } from '../../api';
 import { MethodChip, Quiet } from '../../bits';
 import { EChart, type EOption, type EParams } from '../../charts';
-import { SOURCES, type Attr, type Table } from '../../data';
+import { type Attr, type Table } from '../../data';
 import { useOg } from '../../store';
 import type { ModCtx, ModuleDef, Opt, WidgetCfg } from '../types';
 import { Box, esc, optVal, thousands } from './quality-flow-shared';
@@ -11,7 +11,7 @@ import { Box, esc, optVal, thousands } from './quality-flow-shared';
 // ================= 来源血缘 =================
 const L_WIDTH: Opt = { key: 'width', label: '连线宽度', def: () => 'log', choices: () => [['log', '按行数对数'], ['equal', '等宽']] };
 const L_ASSET: Opt = { key: 'asset', label: '显示的资产', def: () => 'all',
-  choices: ({ onto }) => [['all', '全部资产'] as [string, string]].concat(onto.src.map(id => [id, SOURCES.find(s => s.id === id)?.name || id])) };
+  choices: ({ onto, extra = [] }) => [['all', '全部资产'] as [string, string]].concat(onto.src.map(id => [id, allSources(extra).find(s => s.id === id)?.name || id])) };
 const C_ASSET = '#0F6E8C'; const C_TABLE = '#8A96A3';
 /** 超过这个规模时，每个资产只显示行数最大的 10 张表 */
 const MAX_NODES = 60; const MAX_LINKS = 120; const TOP_TABLES = 10;
@@ -63,6 +63,9 @@ function Lineage({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
   const equal = optVal(w, o, L_WIDTH) === 'equal'; const asset = optVal(w, o, L_ASSET);
   const [focus, setFocus] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string[]>([]);
+  // 换了本体或资产：聚焦和展开都不再适用
+  const scope = o.id + '|' + asset; const [seen, setSeen] = useState(scope);
+  if (seen !== scope) { setSeen(scope); setFocus(null); setExpanded([]); }
   const g = lineage(o, state.extra, asset, equal, expanded);
   // 实例数据变化不影响血缘：只在节点、连线或聚焦变化时重画
   const sig = JSON.stringify([g.nodes.map(n => [n.id, n.name]), g.links.map(l => [l.source, l.target, l.value]), focus]);

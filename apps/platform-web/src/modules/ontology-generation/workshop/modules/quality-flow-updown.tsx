@@ -90,8 +90,8 @@ function Downstream({ ctx }: { w: WidgetCfg; ctx: ModCtx }) {
   const rel = inst ? ontoRels(o).find(r => r[1] === inst.t || r[0] === inst.t) : undefined;
   const id = o.id;
   const api: [string, string, string?][] = [
-    ['查询对象', `GET /ontologies/${id}/objects?type=${tk}` + (tk === 'eq' ? '&filter=状态:高风险' : ''), empty ? undefined : `${tk} = ${typeName(o, tk)}`],
-    ['查询关系', `GET /ontologies/${id}/objects/${oid}/links` + (rel ? `?rel=${rel[2]}` : '')],
+    ['查询对象', `GET /ontologies/${id}/objects?type=${tk}` + (tk === 'eq' ? '&filter=' + encodeURIComponent('状态:高风险') : ''), empty ? undefined : `${tk} = ${typeName(o, tk)}`],
+    ['查询关系', `GET /ontologies/${id}/objects/${oid}/links` + (rel ? `?rel=${encodeURIComponent(rel[2])}` : '')],
     ['本体结构', `GET /ontologies/${id}/schema?version=${o.ver}`],
     ['时点查询', `GET /ontologies/${id}/objects/${oid}?valid_at=2026-11-02&known_at=2026-11-04`],
     ['变更订阅', `Webhook / 消息主题 ontology.${id}.changes`],

@@ -59,7 +59,7 @@ export function Text({ w, ctx }: Props) {
     return <div className="og-os-textbox editing" style={fill}>
       <textarea key={text} className="og-os-ta" defaultValue={text} maxLength={2000} aria-label="文字说明"
         placeholder={'写给企业人员的说明。支持 # 标题、**加粗**、- 列表'}
-        onBlur={e => { if (e.target.value !== w.text) ctx.setCfg({ text: e.target.value }); }} />
+        onBlur={e => { if (e.target.value !== text) ctx.setCfg({ text: e.target.value }); }} />
     </div>;
   }
   return <div className="og-os-textbox og-os-md" style={fill}><Markdown text={text} /></div>;

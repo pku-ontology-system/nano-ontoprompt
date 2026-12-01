@@ -60,7 +60,7 @@ export const SOURCES: Source[] = [
       T('dwd_equipment', '设备台账', 36, 'basic', ['eq'], [['equip_id', 'varchar', '设备编号', 'EQ003', 'pk'], ['name', 'varchar', '设备名称', '3 号压缩机'], ['model', 'varchar', '型号', 'CFM56-7B'], ['line_id', 'varchar', '所属产线', 'L2', 'fk:dwd_line'], ['install_date', 'date', '投产日期', '2019-06-01'], ['status', 'varchar', '状态（码表 EQ_STATUS）', '正常', 'code']]),
       T('dwd_line', '产线', 4, 'basic', ['line'], [['line_id', 'varchar', '产线编号', 'L2', 'pk'], ['name', 'varchar', '产线名称', '二号装配线'], ['workshop', 'varchar', '所属车间', '一车间']]),
       T('dwd_work_order', '工单', 4200, 'basic', ['wo'], [['wo_id', 'varchar', '工单号', 'WO-88012', 'pk'], ['equip_id', 'varchar', '设备编号', 'EQ003', 'fk:dwd_equipment'], ['type', 'varchar', '工单类型（码表 WO_TYPE）', '检修', 'code'], ['state', 'varchar', '状态', '处理中', 'code'], ['created_at', 'timestamp', '创建时间', '2026-11-02 08:10'], ['assignee', 'varchar', '处理人', 'U-1127']]),
-      T('dwd_maintenance', '维保记录', 3412, 'basic', ['mt'], [['mt_id', 'varchar', '维保编号', 'MT-20261102-07', 'pk'], ['equip_id', 'varchar', '设备编号', 'EQ003', 'fk:dwd_equipment'], ['start_ts', 'timestamp', '开始时间', '2026-11-02 08:30'], ['kind', 'varchar', '维保类型', '更换', 'code'], ['part', 'varchar', '更换部件', '2 号轴承'], ['owner', 'varchar', '负责人', 'U-1127']]),
+      T('dwd_maintenance', '维保记录', 3412, 'basic', ['mt'], [['mt_id', 'varchar', '维保编号', 'MT-20261102-07', 'pk'], ['equip_id', 'varchar', '设备编号', 'EQ003', 'fk:dwd_equipment'], ['start_ts', 'timestamp', '开始时间', '2026-11-02 08:30'], ['kind', 'varchar', '维保类型', '更换', 'code'], ['part', 'varchar', '更换部件', '2 号轴承'], ['owner', 'varchar', '负责人', 'U-1127'], ['remark', 'varchar', '备注', '更换后试运行 2 小时']]),
       T('dwd_staff', '人员', 120, 'basic', ['staff'], [['staff_id', 'varchar', '工号', 'U-1127', 'pk'], ['name', 'varchar', '姓名（已脱敏）', '张*'], ['team', 'varchar', '班组', '机修二班']]),
       T('ods_sensor_reading', '传感器读数', 19200000, 'ts', ['point', 'event'], [['ts', 'timestamp', '采样时间', '2026-11-02 06:00:10'], ['equip_id', 'varchar', '设备编号', 'EQ003'], ['t24', 'float', 'LPC 出口温度 °R', '642.3'], ['t30', 'float', 'HPC 出口温度 °R', '1589.7'], ['t50', 'float', 'LPT 出口温度 °R', '1401.2'], ['nc', 'float', '核心转速 rpm', '9046.2']]),
       T('dwd_equip_status', '设备状态变更', 9120, 'state', ['eq'], [['equip_id', 'varchar', '设备编号', 'EQ003'], ['status', 'varchar', '状态', '高风险', 'code'], ['effective_at', 'timestamp', '生效时间', '2026-11-02 06:00']]),
@@ -128,7 +128,7 @@ export const T50_EVENTS: { start: number; end: number }[] = (() => {
   return out;
 })();
 
-// ---------- 实例样本（实例星图等用，按种子生成，约 570 个） ----------
+// ---------- 实例样本（实例星图等用，按种子生成；工厂设备本体 7 个类型是 433 个实例，10 个类型都在时 500 个） ----------
 const instCache = new Map<string, { nodes: InstNode[]; edges: InstEdge[] }>();
 export function instances(types: string[]): { nodes: InstNode[]; edges: InstEdge[] } {
   const key = types.slice().sort().join(','); const hit = instCache.get(key); if (hit) return hit;

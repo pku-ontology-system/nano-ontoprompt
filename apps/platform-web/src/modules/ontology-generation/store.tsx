@@ -3,21 +3,21 @@
    持续更新由这里统一推进（每 4.5 秒一批），不依赖页面上放了哪些模块。 */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../../context';
-import { clock, typeName, type ExtraSource, type Onto } from './api';
+import { INITIAL, KEY, syncOntoResources } from './resources';
+import { clock, trimFeed, typeName, type ExtraSource, type Onto } from './api';
 import type { WsState } from './workshop/types';
 
 export interface OgState { v: 4; ontos: Onto[]; cur: string; extra: ExtraSource[]; seq: number; ws: WsState }
-const KEY = 'onto-gen-v4';
 
 export function initialOnto(): Onto {
-  return { id: 'o1', name: '工厂设备本体', src: ['dp'], types: ['line', 'eq', 'point', 'wo', 'mt', 'staff', 'event'], modes: ['basic', 'ts'], dynamic: true,
-    created: '10-20 09:30', updated: '02:05', ver: 12, extra: {}, delta: {}, custom: {}, customRels: [], drift: 'open', links: {},
+  return { id: INITIAL.id, name: INITIAL.name, src: ['dp'], types: ['line', 'eq', 'point', 'wo', 'mt', 'staff', 'event'], modes: ['basic', 'ts'], dynamic: true,
+    created: '10-20 09:30', updated: '02:05', ver: INITIAL.ver, extra: {}, delta: {}, custom: {}, customRels: [], drift: 'open', links: {},
     feed: [['02:05', '工单 +3、维保记录 +2（主题库 2026-11-17 分区）', 'data'], ['02:05', '工厂主题库：dwd_maintenance 新增字段 remark，等待确认', 'schema'],
       ['11-16', '测点窗口统计 +20,736（10 分钟窗口）', 'data'], ['11-05', 'EQ003 状态改为「高风险」，按 11-02 生效（迟到的 T50 数据）', 'data'], ['10-20', '首次生成：7 个实体类型、7 条关系', 'schema']],
     versions: [
       { ver: 12, at: '11-12 02:00', text: '「工单」新增属性「创建时间」（dwd_work_order.created_at）' },
       { ver: 11, at: '11-05 02:00', text: '「设备」的「状态」改为带有效期的枚举（接入 dwd_equip_status）' },
-      { ver: 8, at: '10-28 02:00', text: '新增关系「巡检 检查 设备」（推断，待确认）' },
+      { ver: 8, at: '10-28 02:00', text: '新增关系「维保记录 负责人 人员」（推断，待确认）' },
       { ver: 4, at: '10-23 02:00', text: '「测点」增加窗口统计（10 分钟窗口）' },
       { ver: 1, at: '10-20 09:30', text: '首次生成：7 个实体类型、7 条关系' },
     ] };
@@ -35,7 +35,8 @@ function liveBatch(o: Onto) {
   else if (r < .8 && o.types.includes('eq')) { const e = 'EQ0' + (10 + Math.floor(Math.random() * 26)); const st = ['关注', '正常'][Math.floor(Math.random() * 2)]; msg = `${e} 状态 → ${st}（dwd_equip_status，旧记录已关闭）`; }
   else if (o.types.includes('point')) msg = '测点窗口统计 +144（新的 10 分钟窗口）';
   else { const k = o.types[0]; o.delta[k] = (o.delta[k] || 0) + 1; msg = `${typeName(o, k)} +1`; }
-  o.updated = clock(); o.feed.unshift([clock(), msg, 'data']); o.feed = o.feed.slice(0, 40);
+  o.updated = clock(); o.feed.unshift([clock(), msg, 'data']);
+  o.feed = trimFeed(o.feed);
 }
 
 interface OgCtx {
@@ -57,9 +58,15 @@ export function OgProvider({ children }: { children: ReactNode }) {
   const ref = useRef(state); ref.current = state;
   const toastRef = useRef(app.toast); toastRef.current = app.toast;
   const mutate = useCallback((fn: (d: OgState) => void) => {
-    const next = structuredClone(ref.current); fn(next); ref.current = next; setState(next);
-    try { localStorage.setItem(KEY, JSON.stringify(next)); return true; } catch { toastRef.current('无法保存本体数据。请检查浏览器存储空间后重试。'); return false; }
+    const next = structuredClone(ref.current); fn(next);
+    // 先存住再换上：没存住就什么都不变，不让界面显示一个刷新后会消失的结果
+    try { localStorage.setItem(KEY, JSON.stringify(next)); ref.current = next; setState(next); return true; } catch { toastRef.current('无法保存本体数据。请检查浏览器存储空间后重试。'); return false; }
   }, []);
+  // 新生成、重置或版本变化后，同步平台的资源列表
+  const refs = state.ontos.map(o => o.id + '|' + o.name + '|' + o.ver).join();
+  const update = useRef(app.update); update.current = app.update;
+  const platform = useRef(app.state); platform.current = app.state;
+  useEffect(() => { const list = ref.current.ontos; if (syncOntoResources(platform.current, list) !== platform.current) update.current(s => syncOntoResources(s, list)); }, [refs]);
   const watched = useRef(new Map<string, number>());
   const watch = useCallback((id: string) => { const m = watched.current; m.set(id, (m.get(id) || 0) + 1); return () => { const n = (m.get(id) || 1) - 1; if (n) m.set(id, n); else m.delete(id); }; }, []);
   useEffect(() => {
@@ -88,7 +95,8 @@ export function useLive(id: string | undefined) {
 const findOnto = (d: OgState, id: string) => d.ontos.find(o => o.id === id)!;
 export const actions = {
   /** 结构变化：更新本体（PRD 4.3.7）。界面上的三步动画由调用方负责，这里只写结果 */
-  applyDrift: (d: OgState, id: string) => { const o = findOnto(d, id); o.extra.mt = [['备注', '文本', 'remark', '更换后试运行 2 小时', '画像规则']]; o.drift = 'applied'; o.ver++; o.updated = clock();
+  applyDrift: (d: OgState, id: string) => { const o = findOnto(d, id); if (o?.drift !== 'open') return; // 别的标签页已经处理过，不重复写
+    o.extra.mt = (o.extra.mt || []).concat([['备注', '文本', 'remark', '更换后试运行 2 小时', '画像规则']]); o.drift = 'applied'; o.ver++; o.updated = clock();
     o.versions.unshift({ ver: o.ver, at: '11-17 ' + clock(), text: '「维保记录」新增属性「备注」（dwd_maintenance.remark）' }); o.feed.unshift([clock(), '结构更新：「维保记录」新增属性「备注」（dwd_maintenance.remark）', 'schema']); },
   ignoreDrift: (d: OgState, id: string) => { const o = findOnto(d, id); o.drift = 'ignored'; o.feed.unshift([clock(), '忽略结构变化：dwd_maintenance.remark', 'schema']); },
   /** 推断关系：确认、驳回、撤回（PRD 4.5.7） */

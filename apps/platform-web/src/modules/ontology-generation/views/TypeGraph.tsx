@@ -105,12 +105,14 @@ export function TypeGraph({ onto, pick, onPick }: ViewProps) {
       }
       if (!focusK) return;
       const n = cy.getElementById(focusK); if (n.empty()) return;
+      let lit: cytoscape.CollectionReturnValue = n.closedNeighborhood();
       if (hops !== 'all') {
         let vis = n.closedNeighborhood().nodes();
         if (hops === '2') vis = vis.union(vis.closedNeighborhood().nodes());
         cy.nodes().not(vis).addClass('hid');
+        if (hops === '2') lit = vis.union(vis.edgesWith(vis));
       }
-      cy.elements().not(n.closedNeighborhood()).addClass('dim'); n.addClass('sel');
+      cy.elements().not(lit).addClass('dim'); n.addClass('sel');
     });
     if (prevHops.current !== hops) { prevHops.current = hops; cy.animate({ fit: { eles: cy.elements().not('.hid'), padding: 50 } }, { duration: 400 }); }
   }, [pk, hops, ready]);

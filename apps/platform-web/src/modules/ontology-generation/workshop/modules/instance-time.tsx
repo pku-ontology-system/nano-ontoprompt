@@ -49,7 +49,7 @@ export const MODULES: ModuleDef[] = [
   },
   {
     k: 'ts', g: '时间与变化', name: '测点时序', desc: '测点窗口均值，带阈值线和高温事件',
-    ref: 'Grafana 时间序列、ThingsBoard 图表', foundry: '时间序列分析部件（Time Series Analysis）', h: 'm', chart: true,
+    ref: 'Grafana 时间序列、ThingsBoard 图表', foundry: '时间序列分析部件（Time Series Analysis）', h: 'm', chart: true, follows: 'inst',
     opts: [
       { key: 'point', label: '测点', choices: pointChoices, def: ({ onto }) => defaultPoint(onto) },
       { key: 'follow', label: '选中时', choices: () => [['fixed', '固定'], ['pick', '跟随选中测点']], def: () => 'fixed' },

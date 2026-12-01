@@ -121,6 +121,9 @@ function Pending({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
   const [dlg, setDlg] = useState<Dlg>(null);
   const [page, setPage] = useState(0);
   const [reason, setReason] = useState(''); const [other, setOther] = useState('');
+  // 换了本体：勾选、弹窗、页码都属于原来那个，全部清掉
+  const [seen, setSeen] = useState(o.id);
+  if (seen !== o.id) { setSeen(o.id); setSel([]); setDlg(null); setPage(0); setReason(''); setOther(''); }
 
   const inf = allRels(o).filter(r => r[3] === '推断');
   if (!o.types.length) return <Quiet title="这个本体还没有数据" />;
@@ -211,7 +214,7 @@ function healthChecks(o: Onto, go: (tab: string) => void, toast: (t: string) => 
   const pkBad = noPk.length || multiPk.length;
   return [
     { id: 'H01', name: '每个类型都有主键', level: pkBad ? 'warn' : 'ok', types: noPk.length ? noPk : multiPk,
-      detail: noPk.length ? '缺主键：' : multiPk.length ? '主键不止一个：' : `${o.types.length} 个类型都有`, fix: pkBad ? { label: '去数据源', run: () => go('数据源') } : undefined },
+      detail: noPk.length ? (multiPk.length ? `主键不止一个：${listNames(multiPk.map(tn))}；缺主键：` : '缺主键：') : multiPk.length ? '主键不止一个：' : `${o.types.length} 个类型都有`, fix: pkBad ? { label: '去数据源', run: () => go('数据源') } : undefined },
     { id: 'H02', name: '没有孤立类型', level: lonely.length ? 'warn' : 'ok', types: lonely,
       detail: lonely.length ? '没有任何关系：' : '每个类型至少有一条关系', fix: lonely.length ? { label: '去本体总览', run: () => go('本体总览') } : undefined },
     { id: 'H03', name: '推断关系已确认', level: pend.length ? 'warn' : 'ok',

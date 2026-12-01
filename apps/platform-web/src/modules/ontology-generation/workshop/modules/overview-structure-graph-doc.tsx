@@ -37,7 +37,7 @@ export function Chord({ ctx }: Props) {
       const s = at(r[0]); const t = at(r[1]); const pair = [s, t].sort().join('-'); const i = seen.get(pair) ?? 0; seen.set(pair, i + 1);
       const v = relCount(o, r);
       return { source: s, target: t, rel: relKey(r), n: r[2], v, from: typeName(o, r[0]), to: typeName(o, r[1]),
-        lineStyle: { width: 1 + 7 * v / max, color: keep.includes(r[0]) ? typeDef(o, r[0]).color : '#B8C2CC', opacity: .55, curveness: i === 0 ? .3 : [.2, .4, .5, .6][i - 1] ?? .3 } };
+        lineStyle: { width: 1 + 7 * v / max, color: keep.includes(r[0]) ? typeDef(o, r[0]).color : '#B8C2CC', opacity: .55, curveness: [.3, .2, .4, .5, .6][i] ?? Math.min(.9, .6 + .04 * (i - 4)) } };
     });
     return { nodes, links, hidden: all.length - drawn.length };
   }, [o]);

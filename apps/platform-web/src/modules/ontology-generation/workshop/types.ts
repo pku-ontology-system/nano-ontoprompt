@@ -1,6 +1,6 @@
 /* 演示搭建：模块与演示页配置的约定。PRD 8.1.2（模块的构成与登记）、8.1.3（选中联动）。 */
 import type { ComponentType } from 'react';
-import type { Onto } from '../api';
+import type { ExtraSource, Onto } from '../api';
 
 /** 高度：自适应 / 矮 220 / 中 380 / 高 540 */
 export type Height = 'xs' | 's' | 'm' | 'l';
@@ -37,7 +37,8 @@ export interface ModCtx {
 
 export interface Opt {
   key: string; label: string;
-  choices: (ctx: { onto: Onto }) => [value: string, label: string][];
+  /** extra：连接中台后新增的资产或手动添加的数据源 */
+  choices: (ctx: { onto: Onto; extra?: ExtraSource[] }) => [value: string, label: string][];
   /** 未设置时的取值。下拉框显示的必须和模块实际行为一致（差异清单：类型卡片） */
   def: (ctx: { onto: Onto }) => string;
 }

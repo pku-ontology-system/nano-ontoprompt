@@ -96,12 +96,13 @@ export function Share({ ctx }: Props) {
     };
   }, [model, size.w, size.h, o]);
 
-  if (!model.sum) return <EmptyOnto ctx={ctx} />;
   const other = model.blocks.find(b => b.other);
   const onClick = (p: EParams) => {
     const d = p.data as ShareItem | undefined; if (!d) return;
     if (d.k) ctx.setPick({ k: d.k }); else if (d.other) setOtherOpen(true);
   };
+  // 没有数据时外框也保留，尺寸监听才不会断
+  if (!model.sum) return <div className="og-os-share" ref={box}><EmptyOnto ctx={ctx} /></div>;
   return <div className="og-os-share" style={{ height: ctx.height === 'auto' ? 320 : '100%' }}>
     <div className="og-os-share-chart" ref={box}><EChart option={option} onEvents={{ click: onClick }} label="各类型实例数的矩形树图" /></div>
     {model.hidden.length > 0 && <div className="og-os-share-hidden"><span className="sub">未画出：</span>

@@ -11,7 +11,7 @@ type Cat = 'data' | 'schema' | 'review' | 'gen';
 const CAT_CN: Record<Cat, string> = { data: '数据变化', schema: '结构变化', review: '审核', gen: '生成' };
 function category(f: FeedItem): Cat {
   if (/^(确认关系|驳回关系|撤回处理|已确认|已驳回)/.test(f[1])) return 'review';
-  if (/首次生成|^生成|合并生成/.test(f[1])) return 'gen';
+  if (/首次生成|^生成|合并生成|^合并 \d+ 张表/.test(f[1])) return 'gen';
   return f[2] === 'schema' ? 'schema' : 'data';
 }
 

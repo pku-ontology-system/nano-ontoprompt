@@ -1,10 +1,11 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Context,Link,type AppContext} from './context';
+import {withModuleResources} from './modules';
 import {date,notices,readState,resourceHref,resourceIcon,storageKey,toolHref,tools,type Resource,type State} from './model';
 import {Icon,Modal,Button} from './ui';
 import {Home,Portal,Files,GlobalSearch,Recent,Notifications,Updates,Workbench,Templates,Settings,Admin,ToolPage,ResourceError} from './pages';
 export default function App(){
- const [initial]=useState(readState);const [state,setState]=useState(initial.state);const stateRef=useRef(state);stateRef.current=state;
+ const [initial]=useState(readState);const [state,setState]=useState(()=>withModuleResources(initial.state));const stateRef=useRef(state);stateRef.current=state;
  const [path,setPath]=useState(()=>location.hash.slice(1)||'/home');const [message,setMessage]=useState(initial.warning);const [storageIssue,setStorageIssue]=useState(!!initial.warning);const [popup,setPopup]=useState<{title:string;body:React.ReactNode}|null>(null);const [account,setAccount]=useState(false);const [notifying,setNotifying]=useState(false);
  const dirtyRef=useRef(false);const pathRef=useRef(path);pathRef.current=path;
  const url=new URL(path,'https://local.invalid');const pathname=url.pathname,params=url.searchParams;
@@ -21,7 +22,7 @@ export default function App(){
  useEffect(()=>{setPopup(null);setAccount(false);setNotifying(false);const key='scroll:'+path;try{window.scrollTo(0,Number(sessionStorage.getItem(key)||0));}catch{window.scrollTo(0,0);}return()=>{try{sessionStorage.setItem(key,String(window.scrollY));}catch{/* scroll recovery is optional */}};},[path]);
  useEffect(()=>{if(!message||storageIssue)return;const timer=setTimeout(()=>setMessage(''),5000);return()=>clearTimeout(timer);},[message,storageIssue]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.ctrlKey&&e.key.toLowerCase()==='j'){e.preventDefault();go('/search?from='+encodeURIComponent(path));}if(e.ctrlKey&&e.key.toLowerCase()==='o'){e.preventDefault();update(s=>({...s,collapsed:!s.collapsed}));}if(e.key==='Escape'){setAccount(false);setNotifying(false);}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[path,go,update]);
- useEffect(()=>{const sync=(e:StorageEvent)=>{if(e.key===storageKey){const next=readState();stateRef.current=next.state;setState(next.state);if(next.warning){setStorageIssue(true);setMessage(next.warning);}}};window.addEventListener('storage',sync);return()=>window.removeEventListener('storage',sync);},[]);
+ useEffect(()=>{const sync=(e:StorageEvent)=>{if(e.key===storageKey){const next=readState();stateRef.current=withModuleResources(next.state);setState(stateRef.current);if(next.warning){setStorageIssue(true);setMessage(next.warning);}}};window.addEventListener('storage',sync);return()=>window.removeEventListener('storage',sync);},[]);
  const resourceId=params.get('resource');const currentResource=state.resources.find(x=>x.id===resourceId);const tool=tools.find(x=>pathname==='/tool/'+x.id);const from=params.get('from');
  useEffect(()=>{if(!resourceId||!currentResource||currentResource.state||!state.signedIn)return;const prior=stateRef.current.recent[0];if(prior?.id===resourceId)return;update(s=>({...s,recent:[{id:resourceId,at:new Date().toISOString()},...s.recent.filter(x=>x.id!==resourceId)].slice(0,20)}));},[resourceId,currentResource?.state,state.signedIn,update]);
  const labels:Record<string,string>={'/home':'首页','/search':'搜索','/recent':'最近使用','/files':'文件','/portal':'应用门户','/notifications':'通知','/updates':'产品更新','/workbench':'应用搭建工作台','/templates':'模板与实施包','/settings':'个人设置','/admin':'平台管理'};

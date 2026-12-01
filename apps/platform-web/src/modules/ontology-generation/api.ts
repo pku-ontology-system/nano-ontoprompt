@@ -1,12 +1,14 @@
 /* 数据访问适配层。
    现在还没有接后台：本体、数据源和演示页配置都存在浏览器里（store.tsx），这里的函数直接从演示数据算出结果。
-   每个函数的注释写了它对应 PRD 第 8.1.4 节的哪个接口。接后台时只改这个文件，页面和模块不用改。 */
+   每个函数的注释写了它对应 PRD 第 8.1.4 节的哪个接口。接后台时从这里换起；函数要改成异步，模块也要补加载和出错状态。 */
 import { CATALOG, REL_CONFIDENCE, RELS, SOURCES, TYPES, instances, type Attr, type InstNode, type Rel, type Source, type TypeDef } from './data';
 
 export type LinkStatus = 'confirmed' | 'rejected';
 export type DriftState = 'open' | 'ignored' | 'applied';
 /** 一条变化：[时间, 内容, 类别]。类别 data 是数据变化，schema 是结构变化 */
 export type FeedItem = [at: string, text: string, kind?: 'data' | 'schema'];
+/** 变化流的长度：数据变化只留最近 40 条；结构变化和审核记录不能被它们挤掉，全部保留 */
+export const trimFeed = (feed: FeedItem[]) => { let n = 0; return feed.filter(f => f[2] !== 'data' || ++n <= 40); };
 export interface VersionRec { ver: number; at: string; text: string }
 
 export interface Onto {
@@ -29,7 +31,8 @@ export type ExtraSource = { id: string; cat: string } | Source;
 
 // ---------- 基础 ----------
 export const relKey = (r: Rel) => r[0] + '>' + r[1] + ':' + r[2];
-export const fmt = (n: number) => n >= 1e8 ? (n / 1e8).toFixed(1) + ' 亿' : n >= 1e4 ? (n / 1e4).toFixed(n >= 1e6 ? 0 : 1) + ' 万' : Number(n).toLocaleString('en-US');
+/** 大数字的写法。按四舍五入后的值分档，所以 99.995 万写成 100 万、9999.6 万写成 1.0 亿 */
+export const fmt = (n: number) => n >= 99995000 ? (n / 1e8).toFixed(1) + ' 亿' : n >= 1e4 ? (n / 1e4).toFixed(n >= 999500 ? 0 : 1) + ' 万' : Number(n).toLocaleString('en-US');
 export const clock = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 export const KIND_CN: Record<string, string> = { basic: '普通', ts: '时序', state: '状态变更' };
 
@@ -79,8 +82,24 @@ export function summary(o: Onto) {
 }
 
 // ---------- 实例（GET /ontologies/{id}/objects、/objects/{oid}、/links、/graph） ----------
+type Sample = ReturnType<typeof instances>;
+const sampleCache = new WeakMap<Sample, Map<string, Sample>>();
 /** 实例样本。样本只覆盖工厂设备相关的类型；总数以 summary 为准 */
-export const sample = (o: Onto) => instances(o.types);
+export function sample(o: Onto): Sample {
+  const all = instances(o.types); const gone = rejectedKeys(o);
+  if (!gone) return all;
+  let m = sampleCache.get(all); if (!m) { m = new Map(); sampleCache.set(all, m); }
+  let s = m.get(gone);
+  if (!s) {
+    // 已驳回的推断关系不属于本体，它的边也不画、不计数、不参与找路径
+    const t = new Map(all.nodes.map(n => [n.id, n.t])); const out = new Set(gone.split('\n'));
+    s = { nodes: all.nodes, edges: all.edges.filter(e => !out.has(t.get(e[0]) + '>' + t.get(e[1]) + ':' + e[2])) }; m.set(gone, s);
+  }
+  return s;
+}
+const rejectedKeys = (o: Onto) => Object.keys(o.links).filter(k => o.links[k] === 'rejected').sort().join('\n');
+/** 样本变不变只看这个键：类型组合和已驳回的关系。实例数的增减不影响样本 */
+export const sampleKey = (o: Onto) => o.types.slice().sort().join(',') + '|' + rejectedKeys(o);
 export const instById = (o: Onto, id: string): InstNode | undefined => sample(o).nodes.find(n => n.id === id);
 /** 实例显示名：有名称用名称，测点用「设备.通道」 */
 export const instLabel = (n: InstNode) => n.label;

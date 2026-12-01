@@ -1,7 +1,7 @@
 /* 时间与变化分组：每日变化量（8.5.1）、变化日历（8.5.2）、测点时序（8.5.3）、版本记录（8.5.4）。 */
 import { useMemo, useState } from 'react';
 import { clock, ontoRels, sample, total, typeAttrs, typeName, type Onto, type VersionRec } from '../../api';
-import { DAILY, T50, T50_EVENTS, T50_TIMES, THRESH, TODAY } from '../../data';
+import { DAILY, T50, T50_EVENTS, T50_TIMES, THRESH, TODAY, type InstNode } from '../../data';
 import { AX, EChart, type EOption, type EParams } from '../../charts';
 import { Quiet } from '../../bits';
 import type { ModCtx, WidgetCfg } from '../types';
@@ -41,7 +41,7 @@ export function Daily({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
     };
     const bar = { type: 'bar', stack: 'day', barMaxWidth: 18, emphasis: { focus: 'none' } };
     const series = split
-      ? [{ ...bar, name: '新增', data: rows.map(r => item(r, r.added, false)) }, { ...bar, name: '修改', data: rows.map(r => item(r, r.changed, true)), itemStyle: { borderRadius: [3, 3, 0, 0] } }]
+      ? [{ ...bar, name: '新增', itemStyle: { color: '#1F8FB3' }, data: rows.map(r => item(r, r.added, false)) }, { ...bar, name: '修改', data: rows.map(r => item(r, r.changed, true)), itemStyle: { color: '#8FCBDD', borderRadius: [3, 3, 0, 0] } }]
       : [{ ...bar, name: '合计', data: rows.map(r => item(r, r.sum, false)), itemStyle: { borderRadius: [3, 3, 0, 0] } }];
     if (pre.length) Object.assign(series[0], { markArea: { silent: true, itemStyle: { color: '#F1F3F5' }, label: { color: '#8395a4', fontSize: 11, position: 'insideTop' }, data: [[{ name: '尚未生成', xAxis: pre[0].day }, { xAxis: pre[pre.length - 1].day }]] } });
     return {
@@ -127,13 +127,19 @@ export const pointChoices = ({ onto }: { onto: Onto }): [string, string][] =>
   sample(onto).nodes.filter(n => n.t === 'point').map(n => n.id).sort(byId).map(id => [id, id + (SERIES[id] ? '' : '（暂无时序数据）')]);
 export const defaultPoint = (o: Onto) => { const ps = sample(o).nodes.filter(n => n.t === 'point'); return (ps.find(n => n.id === DEFAULT_POINT) || ps[0])?.id ?? ''; };
 
+/** 设备的测点：先取有时序数据的，没有再取第一个 */
+function pointOf(m: Map<string, InstNode>, eq: string) {
+  const ps = [...m.values()].filter(x => x.t === 'point' && x.par === eq);
+  return (ps.find(x => SERIES[x.id]) || ps[0])?.id;
+}
+
 export function TimeSeries({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
   const o = ctx.onto; const m = nodeMap(o);
   const follow = w.follow === 'pick';
   const cfg = typeof w.point === 'string' && m.has(w.point) ? w.point : defaultPoint(o);
   // 跟随时：选中测点就看它；选中设备看它的第一个测点；其他选中不改变
   const p = follow ? pickedInst(ctx) : undefined;
-  const fromPick = p?.t === 'point' ? p.id : p?.t === 'eq' ? [...m.values()].find(x => x.t === 'point' && x.par === p.id)?.id : undefined;
+  const fromPick = p?.t === 'point' ? p.id : p?.t === 'eq' ? pointOf(m, p.id) : undefined;
   const [kept, setKept] = useState<string | undefined>(fromPick);
   if (fromPick && fromPick !== kept) setKept(fromPick);
   const id = follow ? fromPick ?? (kept && m.has(kept) ? kept : cfg) : cfg;
@@ -182,7 +188,7 @@ export function TimeSeries({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
     const ev = evInst.find(x => x === e.name) ?? evInst[0]; if (ev) ctx.setPick({ inst: ev, k: 'event' });
   };
   return <div className="og-it-chartbox" style={fill(ctx)}>
-    <p className="og-it-tshead"><b>{id}</b> · {s.name} · 6 小时窗口均值 · 阈值 {fmtN(s.thresh)} {s.unit}<span className="sub">（时序识别 · 健康段统计）</span></p>
+    <p className="og-it-tshead"><b>{id}</b> · {s.name} · 10 分钟窗口均值（每 6 小时取一个点） · 阈值 {fmtN(s.thresh)} {s.unit}<span className="sub">（时序识别 · 健康段统计）</span></p>
     <EChart option={option} onEvents={{ click: onClick }} label={`${id} 时序曲线，阈值 ${s.thresh}`} />
   </div>;
 }

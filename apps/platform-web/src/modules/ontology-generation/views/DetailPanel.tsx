@@ -100,7 +100,7 @@ function RelDetail({ onto, rkey }: { onto: Onto; rkey: string }) {
   const r = relByKey(onto, rkey)!; const a = typeDef(onto, r[0]), b = typeDef(onto, r[1]);
   const c = confidence(r); const fk = r[3] === '声明外键' ? (r[5].match(/外键完整率\s*(\d+(?:\.\d+)?)%/) || [])[1] : undefined;
   const st = onto.links[rkey];
-  const rows: [string, React.ReactNode][] = [['识别方式', <><MethodChip m={r[3]} />{isPending(onto, r) ? <span className="og-v-tag warn">待确认</span> : st === 'confirmed' ? <span className="og-v-tag ok">已确认</span> : null}</>], ['实例数', <span className="num">{fmt(relCount(onto, r))}</span>]];
+  const rows: [string, React.ReactNode][] = [['识别方式', <><MethodChip m={r[3]} />{isPending(onto, r) ? <span className="og-v-tag warn">待确认</span> : st === 'confirmed' ? <span className="og-v-tag ok">已确认</span> : st === 'rejected' ? <span className="og-v-tag warn">已驳回，不在本体里</span> : null}</>], ['实例数', <span className="num">{fmt(relCount(onto, r))}</span>]];
   if (c !== null) rows.push(['置信度', <><span className="og-v-conf"><i style={{ width: c * 100 + '%' }} /></span><span className="num">{Math.round(c * 1000) / 10}%</span></>]);
   if (fk) rows.push(['外键完整率', <span className="num">{fk}%</span>]);
   rows.push(['依据', r[5]]);

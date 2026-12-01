@@ -13,7 +13,9 @@ export function OntoBar({ onto, onSwitch }: { onto: Onto; onSwitch: (id: string)
   const { state } = useOg();
   const s = summary(onto);
   const srcs = allSources(state.extra).filter(x => onto.src.includes(x.id));
-  const first = useRef(onto.updated);
+  // 有新的变化时闪一下：按变化流最新一条判断（同一分钟内的多次更新也能闪），换本体不闪
+  const mark = onto.feed.length + '|' + onto.feed[0]?.join() + '|' + Object.values(onto.delta).reduce((a, b) => a + b, 0);
+  const first = useRef({ id: onto.id, mark }); if (first.current.id !== onto.id) first.current = { id: onto.id, mark };
   const kinds: [string, string][] = [];
   if (onto.modes.includes('basic')) kinds.push(['basic', '普通']);
   if (onto.modes.includes('ts')) kinds.push(['ts', '时序']);
@@ -40,7 +42,7 @@ export function OntoBar({ onto, onSwitch }: { onto: Onto; onSwitch: (id: string)
       <div className="og-v-live">
         {onto.dynamic
           ? <>
-              <span key={onto.updated} className={'og-pill live' + (onto.updated !== first.current ? ' og-v-flash' : '')}><i />持续更新中</span>
+              <span key={mark} className={'og-pill live' + (mark !== first.current.mark ? ' og-v-flash' : '')}><i />持续更新中</span>
               <small title={fullTime(onto.updated)}>最近更新 <b className="num">{onto.updated}</b></small>
             </>
           : <span className="og-pill gray">未开启持续更新</span>}

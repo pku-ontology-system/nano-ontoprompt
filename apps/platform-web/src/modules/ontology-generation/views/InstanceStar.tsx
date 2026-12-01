@@ -7,7 +7,7 @@ import type cytoscape from 'cytoscape';
 import { Pause, Play } from 'lucide-react';
 import { useApp } from '../../../context';
 import { DAYS, RISK_FROM } from '../data';
-import { fmt, sample, total, typeDef, type Onto } from '../api';
+import { fmt, sample, sampleKey, total, typeDef, type Onto } from '../api';
 import { Quiet, Seg } from '../bits';
 import { Cyto } from '../charts';
 import { FONT_CY, lineName, pathPick, pickKey, pickPath, type ViewProps } from './shared';
@@ -66,7 +66,7 @@ function build(o: Onto) {
 
 export function InstanceStar({ onto, pick, onPick, defaultColor = 'type', showTime = true }: ViewProps & { defaultColor?: StarColor; showTime?: boolean }) {
   const app = useApp();
-  const key = onto.types.slice().sort().join(',');
+  const key = sampleKey(onto);
   const g = useMemo(() => build(onto), [key]);
   const [color, setColor] = useState<StarColor>(defaultColor);
   const [mode, setMode] = useState<'ego' | 'path'>('ego');
@@ -80,6 +80,9 @@ export function InstanceStar({ onto, pick, onPick, defaultColor = 'type', showTi
   const [ready, setReady] = useState(0);
   const zoomNext = useRef<number | null>(null);
   const dd = DAYS[day];
+  // 换了本体或样本：丢掉没选完的起点；隐藏时间回放时回到今天
+  useEffect(() => { setStart(null); }, [onto.id, key]);
+  useEffect(() => { if (!showTime) { setPlaying(false); setDay(LAST); } }, [showTime]);
 
   // 颜色与时间回放：节点按首次出现日期显隐；高风险只在生效日之后显示
   useEffect(() => {
@@ -108,7 +111,7 @@ export function InstanceStar({ onto, pick, onPick, defaultColor = 'type', showTi
       cy.elements().removeClass('dim hl path pa');
       const path = pickPath(pick);
       if (path) {
-        const ns = cy.collection(); path.forEach(id => { const n = cy.getElementById(id); if (n.nonempty()) ns.merge(n); });
+        const ns = cy.collection(); path.forEach(id => { const n = cy.getElementById(id); if (n.nonempty()) { ns.merge(n); if (n.hasClass('hid')) note = '路径上有实例在这一天还没有进入本体'; } });
         let es = cy.collection(); for (let i = 1; i < path.length; i++) es = es.union(cy.getElementById(path[i - 1]).edgesWith(cy.getElementById(path[i])).first());
         cy.elements().addClass('dim'); ns.union(es).removeClass('dim').addClass('path');
       } else if (pick?.inst) {
@@ -139,7 +142,7 @@ export function InstanceStar({ onto, pick, onPick, defaultColor = 'type', showTi
     if (id === null) { setStart(null); setTip(mode === 'path' ? '找路径：先点起点，再点终点' : ''); onPick(null); return; }
     const n = g.nodes.find(x => x.id === id); if (!n) return;
     if (mode === 'ego') { setTip(''); onPick({ inst: id, k: n.t }); return; }
-    if (!start) { setStart(id); setTip(`起点 ${n.label}，再点一个终点`); return; }
+    if (!start || !g.nodes.some(x => x.id === start)) { setStart(id); setTip(`起点 ${n.label}，再点一个终点`); return; }
     if (start === id) { setTip('请选另一个实例'); return; }
     const a = g.nodes.find(x => x.id === start)!;
     const r = cy.elements().not('.hid').aStar({ root: cy.getElementById(start), goal: cy.getElementById(id), directed: false });

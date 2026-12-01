@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type cytoscape from 'cytoscape';
 import { ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
-import { fmt, neighbors, sample, typeAttrs, typeCount, typeDef, typeName, type Onto } from '../../api';
+import { fmt, neighbors, sample, sampleKey, typeAttrs, typeCount, typeDef, typeName, type Onto } from '../../api';
 import { FACTS, RISK_FROM, type Fact, type InstNode } from '../../data';
 import { Cyto, FONT } from '../../charts';
 import { Dot, KV, Pill, Quiet } from '../../bits';
@@ -29,11 +29,11 @@ export function InstTable({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
 function TableBody({ k, w, ctx, missing }: { k: string; w: WidgetCfg; ctx: ModCtx; missing: string | null }) {
   const o = ctx.onto;
   const size = [20, 50, 100].includes(Number(w.size)) ? Number(w.size) : 50;
-  const hasStatus = typeAttrs(o, k).some(a => a[0] === '状态');
-  const riskOnly = w.risk === 'on' && hasStatus;
+  // 高风险只有设备才有；别的类型的「状态」是另一套取值
+  const riskOnly = w.risk === 'on' && sample(o).nodes.some(n => n.t === k && n.risk);
   const [sort, setSort] = useState<{ col: Col; desc: boolean } | null>(null);
   const [page, setPage] = useState(0);
-  const typesKey = o.types.join(',');
+  const typesKey = sampleKey(o);
   const rows = useMemo(() => {
     const deg = degreeMap(o);
     const list = sample(o).nodes.filter(n => n.t === k && (!riskOnly || n.risk));
@@ -72,7 +72,7 @@ function TableBody({ k, w, ctx, missing }: { k: string; w: WidgetCfg; ctx: ModCt
     <Quiet title={riskOnly ? '没有高风险的' + name : '这个类型没有实例'}>{riskOnly ? '关掉「只看高风险」可以看全部实例。' : `本体里共有 ${fmt(totalN)} 个${name}，样本里没有。`}</Quiet>
   </div>;
   const shown = rows.slice(cur * size, cur * size + size);
-  const onHead = (c: Col) => setSort(s => !s || s.col !== c ? { col: c, desc: c === 'deg' } : s.desc === (c === 'deg') ? { col: c, desc: !s.desc } : null);
+  const onHead = (c: Col) => { setPage(0); setSort(s => !s || s.col !== c ? { col: c, desc: c === 'deg' } : s.desc === (c === 'deg') ? { col: c, desc: !s.desc } : null); };
   return <div className="og-it-tbl" style={fill(ctx)}>
     {missing && <p className="og-it-miss">类型「{typeName(o, missing)}」已不在本体里，改为显示「{name}」。</p>}
     <div className="og-it-scroll" ref={scRef}>
@@ -112,11 +112,11 @@ const lastFact = (id: string) => (FACTS_OF[id] || []).filter(f => !f.r1).sort((a
 /** 主要属性：样本值属于哪个实例就只给那个实例显示；其他实例显示能从实例本身得出的属性 */
 function mainAttrs(o: Onto, n: InstNode): [string, string][] {
   const attrs = typeAttrs(o, n.t); const status = n.risk ? '高风险' : '正常';
-  if (attrs[0] && attrs[0][3] === n.id) return attrs.slice(1, 5).map(a => [a[0], a[0] === '状态' ? status : a[3]]);
+  if (attrs[0] && attrs[0][3] === n.id) return attrs.slice(1, 5).map(a => [a[0], n.t === 'eq' && a[0] === '状态' ? status : a[3]]);
   const out: [string, string][] = [];
   if (instTitle(n) && n.t !== 'line') out.push(['名称', instTitle(n)]);
   if (n.par) out.push(['所属设备', n.par]);
-  if (attrs.some(a => a[0] === '状态')) out.push(['状态', status]);
+  if (n.t === 'eq' && attrs.some(a => a[0] === '状态')) out.push(['状态', status]);
   return out;
 }
 
@@ -126,7 +126,7 @@ export function InstCard({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
   const [open, setOpen] = useState<string | null>(null);
   const nbs = useMemo(() => n ? neighbors(o, n.id) : [],
     // 样本只随类型组合变化
-    [n, o.types.join(',')]);
+    [n, sampleKey(o)]);
   if (!sample(o).nodes.length) return <Quiet title="没有实例">这个本体还没有实例数据。</Quiet>;
   if (!n) return <div className="og-it-card"><Quiet title={`实例 ${id} 已不在本体里`}>在配置里改选一个实例。</Quiet></div>;
   if (!o.types.includes(n.t)) return <div className="og-it-card"><Quiet title="该实例的类型已不在本体里" /></div>;
@@ -175,21 +175,22 @@ const NBR_LAYOUT = { name: 'concentric', concentric: (n: cytoscape.NodeSingular)
 /** 每种关系最多画 8 个邻居，整张图最多 40 个节点 */
 const PER_REL = 8; const MAX_NODES = 40;
 
-interface NbrState { center: string | null; hist: string[]; seen: string | null }
+interface NbrState { center: string | null; hist: string[]; seen: string | null; onto: string }
 
 export function Neighbors({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
   const o = ctx.onto; const m = nodeMap(o);
   const cfg = w.inst ?? defaultInst(o);
   const picked = pickedInst(ctx)?.id ?? null;
-  const [st, setSt] = useState<NbrState>({ center: picked, hist: [], seen: picked });
+  const [st, setSt] = useState<NbrState>({ center: picked, hist: [], seen: picked, onto: o.id });
   const center = st.center && m.has(st.center) ? st.center : cfg;
   // 选中别的实例时以它为中心，并记下上一个中心（最多 10 步）；选中类型、关系或清空时保持不变
-  if (picked !== st.seen) setSt(picked && picked !== center ? { center: picked, hist: [...st.hist, center].slice(-10), seen: picked } : { ...st, seen: picked });
+  if (st.onto !== o.id) setSt({ center: picked, hist: [], seen: picked, onto: o.id });
+  else if (picked !== st.seen) setSt(picked && picked !== center ? { center: picked, hist: [...st.hist, center].slice(-10), seen: picked, onto: o.id } : { ...st, seen: picked });
   const [more, setMore] = useState<{ center: string; n: Record<string, number> }>({ center: '', n: {} });
   const extra = more.center === center ? more.n : {};
   const [hover, setHover] = useState<{ text: string; x: number; y: number } | null>(null);
   const node = m.get(center);
-  const typesKey = o.types.join(',');
+  const typesKey = sampleKey(o);
   const extraKey = JSON.stringify(extra);
 
   const { elements, count, hidden } = useMemo(() => {
@@ -228,6 +229,7 @@ export function Neighbors({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
     cy.on('tap', 'node', e => {
       const id: string = e.target.id(); const a = act.current;
       if (id === a.center) return;
+      setHover(null);
       if (e.target.data('agg')) { const g: string = e.target.data('g'); a.setMore({ center: a.center, n: { ...a.extra, [g]: (a.extra[g] || 0) + 1 } }); return; }
       const x = a.m.get(id); if (x) a.ctx.setPick({ inst: x.id, k: x.t });
     });
@@ -238,7 +240,7 @@ export function Neighbors({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
   };
   const back = () => {
     const prev = st.hist[st.hist.length - 1]; if (!prev) return; const x = m.get(prev);
-    setSt({ center: prev, hist: st.hist.slice(0, -1), seen: prev }); setHover(null);
+    setSt({ center: prev, hist: st.hist.slice(0, -1), seen: prev, onto: o.id }); setHover(null);
     if (x) ctx.setPick({ inst: x.id, k: x.t });
   };
 

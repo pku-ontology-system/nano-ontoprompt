@@ -54,9 +54,9 @@ export function TimeView({ onto, pick, target = 'fixed', cards = 'all', range = 
     xAxis: { ...AX, type: 'category', data: days, axisLabel: { ...AX.axisLabel, interval: span > 10 ? 6 : 0 } },
     yAxis: { ...AX, type: 'log', min: 1, logBase: 10, axisLabel: { ...AX.axisLabel, formatter: (v: number) => fmt(v) } },
     series: [
-      { name: '新增', type: 'bar', barMaxWidth: 10, barGap: '10%', data: rows.map(r => ({ value: before(r.day) || !r.added ? null : r.added, itemStyle: { color: r.day === first ? '#0F6E8C' : '#5BAFC9', borderRadius: [2, 2, 0, 0] } })),
+      { name: '新增', type: 'bar', itemStyle: { color: '#5BAFC9' }, barMaxWidth: 10, barGap: '10%', data: rows.map(r => ({ value: before(r.day) || !r.added ? null : r.added, itemStyle: { color: r.day === first ? '#0F6E8C' : '#5BAFC9', borderRadius: [2, 2, 0, 0] } })),
         markPoint: days.includes(first) ? { symbol: 'rect', symbolSize: 0, label: { show: true, color: '#0F6E8C', fontWeight: 600, formatter: '首次生成', offset: [0, -10] }, data: [{ coord: [first, rows.find(r => r.day === first)!.added || 1] }] } : undefined },
-      { name: '修改', type: 'bar', barMaxWidth: 10, data: rows.map(r => ({ value: before(r.day) || !r.changed ? null : r.changed, itemStyle: { color: '#E8A54B', borderRadius: [2, 2, 0, 0] } })) },
+      { name: '修改', type: 'bar', itemStyle: { color: '#E8A54B' }, barMaxWidth: 10, data: rows.map(r => ({ value: before(r.day) || !r.changed ? null : r.changed, itemStyle: { color: '#E8A54B', borderRadius: [2, 2, 0, 0] } })) },
     ],
   };
 
@@ -102,7 +102,7 @@ export function TimeView({ onto, pick, target = 'fixed', cards = 'all', range = 
             </div>
             {facts.length < 2 && <p className="sub og-v-small">这个实例还没有改过的事实。</p>}
             <div className="og-v-facts">
-              <div className="og-v-faxis"><span>{DAYS[0]}</span><span>11-02</span><span>{DAYS[DAYS.length - 1]}</span></div>
+              <div className="og-v-faxis"><span>{DAYS[0]}</span><span className="at" style={{ left: pos('11-02', false) + '%' }}>11-02</span><span>{DAYS[DAYS.length - 1]}</span></div>
               {facts.map(f => (
                 <div key={f.n} className={'og-v-fact' + (hit && hit.n === f.n ? ' on' : '')}>
                   <div className="og-v-fl"><b>#{f.n}</b><Pill kind={f.st === '高风险' ? 'bad' : 'ok'}>{f.st}</Pill></div>

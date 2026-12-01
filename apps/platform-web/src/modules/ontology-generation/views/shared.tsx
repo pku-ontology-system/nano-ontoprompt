@@ -1,15 +1,15 @@
 /* 本体视图共用：受控接口、选中工具、图例。
    每个视图都是「onto + pick + onPick」：显示内容由 pick 决定，点选时调用 onPick，不自己保存选中。
    本体总览页和演示搭建的模块用的是同一套组件。 */
-import { ontoRels, relKey, sample, typeDef, type Onto } from '../api';
+import { allRels, relKey, sample, typeDef, type Onto } from '../api';
 import type { Rel } from '../data';
 import type { Pick } from '../workshop/types';
 
 export type { Pick };
 export interface ViewProps { onto: Onto; pick: Pick; onPick: (p: Pick) => void }
 
-/** 路径选中（实例星图「找路径」发出）。Pick 里没有 path 字段，这里作为附加字段带上，k、rel、inst 都为空 */
-export function pathPick(ids: string[]): Pick { const p = { k: undefined, path: ids }; return p; }
+/** 路径选中（实例星图「找路径」发出）：只带 path，k、rel、inst 都为空 */
+export function pathPick(ids: string[]): Pick { return { path: ids }; }
 export function pickPath(p: Pick): string[] | null {
   if (!p || !('path' in p) || !Array.isArray(p.path)) return null;
   return p.path.filter((x): x is string => typeof x === 'string');
@@ -17,7 +17,8 @@ export function pickPath(p: Pick): string[] | null {
 /** 选中对象的比较键，用于判断选中是否变化 */
 export const pickKey = (p: Pick) => !p ? '' : pickPath(p) ? 'path:' + pickPath(p)!.join(',') : p.rel ? 'rel:' + p.rel : p.inst ? 'inst:' + p.inst : p.k ? 'k:' + p.k : '';
 
-export const relByKey = (o: Onto, key: string | undefined): Rel | undefined => key ? ontoRels(o).find(r => relKey(r) === key) : undefined;
+/** 按关系键找关系。已驳回的也要能找到：变化流和待确认关系里可以点它 */
+export const relByKey = (o: Onto, key: string | undefined): Rel | undefined => key ? allRels(o).find(r => relKey(r) === key) : undefined;
 /** 关系的线型：推断、时序识别、其他（声明） */
 export type RelCls = 'decl' | 'inf' | 'tsr';
 export const relCls = (r: Rel): RelCls => r[3] === '推断' ? 'inf' : r[3] === '时序识别' ? 'tsr' : 'decl';
@@ -36,6 +37,9 @@ export const FONT_CY = '"Microsoft YaHei","PingFang SC",-apple-system,Arial,sans
 export const LineLegend = () => (
   <span className="og-v-legend" aria-label="连线图例"><i className="decl" />声明外键<i className="inf" />推断<i className="tsr" />时序识别</span>
 );
+
+/** 拼进 HTML 的悬停提示之前转义。名称来自数据源，不能直接当 HTML 用 */
+export const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** 生成文件下载（导出图片用） */
 export function download(url: string, name: string) {

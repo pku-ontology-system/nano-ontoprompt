@@ -1,12 +1,15 @@
 /* 页面一：数据源（PRD 4.1）。登记和浏览数据源，勾选表后打开生成面板，生成过程在本页展示（4.2）。 */
 import { useMemo, useState } from 'react';
 import { Activity, ArrowRight, ChevronDown, Database, FileText, Layers, Plus, RotateCcw, Search, Upload, type LucideIcon } from 'lucide-react';
-import { Modal } from '../../../ui';
+import { Button, Empty, Modal } from '../../../ui';
 import { useApp } from '../../../context';
 import { Pill, Quiet } from '../bits';
 import { KIND_CN, allSources, clock, fmt } from '../api';
 import { CATALOG, TODAY, type Source } from '../data';
 import { useOg } from '../store';
+import { ontoHref } from '../resources';
+import { useSession } from '../session';
+import { PageHead } from '../PageHead';
 import { GenRun, GenSetup, type GenOpt, type PickItem } from './sources-gen';
 import './sources.css';
 
@@ -27,11 +30,11 @@ const Flag = ({ f }: { f?: string }) => !f ? null : f === 'pk' ? <span className
 type Sel = Record<string, string[]>;
 
 export default function Sources() {
-  const { state, mutate, reset } = useOg(); const app = useApp();
+  const { state, reset } = useOg(); const app = useApp();
   const srcs = useMemo(() => allSources(state.extra), [state.extra]);
-  const [q, setQ] = useState(''); const [kind, setKind] = useState('全部'); const [stat, setStat] = useState<'all' | Status>('all');
-  const [openId, setOpenId] = useState('dp'); const [fieldsOf, setFieldsOf] = useState<string | null>(null);
-  const [sel, setSel] = useState<Sel>({});
+  const [q, setQ] = useSession('src:q', ''); const [kind, setKind] = useSession('src:kind', '全部'); const [stat, setStat] = useSession<'all' | Status>('src:stat', 'all');
+  const [openId, setOpenId] = useSession('src:open', 'dp'); const [fieldsOf, setFieldsOf] = useState<string | null>(null);
+  const [sel, setSel] = useSession<Sel>('src:sel', {});
   const [dlg, setDlg] = useState<null | 'connect' | 'add' | 'reset' | 'gen'>(null);
   const [run, setRun] = useState<{ n: number; list: PickItem[]; opt: GenOpt } | null>(null);
 
@@ -52,24 +55,23 @@ export default function Sources() {
     const next = { ...prev }; if (a.size) next[sid] = [...a]; else delete next[sid]; return next;
   });
   const openSource = (id: string) => { setOpenId(id); setFieldsOf(null); };
-  const seeOnto = (id: string) => { mutate(d => { d.cur = id; }); app.query({ tab: '本体总览' }); };
+  const seeOnto = (id: string) => app.go(app.source(ontoHref(id)));
   const clearFilters = () => { setQ(''); setKind('全部'); setStat('all'); };
   const startGen = (list: PickItem[], opt: GenOpt) => { setDlg(null); setSel({}); setRun(r => ({ n: (r?.n || 0) + 1, list, opt })); };
 
   return <div className="og-page og-src">
-    <div className="og-head">
-      <div className="grow"><h1>数据源</h1><p>勾选要生成本体的表，再点「生成本体」。只读取元数据和样本，不改动源数据。</p></div>
+    <PageHead icon="Database" title="数据源" desc="勾选要生成本体的表，再点「生成本体」。只读取元数据和样本，不改动源数据。">
       <div className="og-src-actions">
         <button type="button" className="btn ghost" onClick={() => setDlg('reset')}><RotateCcw size={15} />重置演示数据</button>
         <button type="button" className="btn" onClick={() => setDlg('add')}><Plus size={16} />添加数据源</button>
         <button type="button" className="btn primary" onClick={() => setDlg('connect')}><Layers size={16} />连接数据中台</button>
       </div>
-    </div>
+    </PageHead>
 
     <div className="og-src-kpis">
       <div className="og-card"><small>数据源</small><b className="num">{srcs.length}</b><span>{srcs.filter(s => s.kind === '数据中台').length} 个来自数据中台</span></div>
       <div className="og-card"><small>表 · 数据集</small><b className="num">{nTables}</b><span>其中时序 {srcs.reduce((a, s) => a + s.tables.filter(t => t.kind === 'ts').length, 0)} 个</span></div>
-      <div className="og-card"><small>已生成本体</small><b className="num">{state.ontos.length}</b><span><button type="button" className="og-src-link" onClick={() => app.query({ tab: '本体总览' })}>去本体总览 →</button></span></div>
+      <div className="og-card"><small>已生成本体</small><b className="num">{state.ontos.length}</b><span><button type="button" className="og-src-link" onClick={() => seeOnto(state.cur)}>去本体总览 →</button></span></div>
       <div className="og-card"><small>持续更新中</small><b className="num live">{state.ontos.filter(o => o.dynamic).length}</b><span>数据源更新后本体跟着更新</span></div>
     </div>
 
@@ -91,7 +93,7 @@ export default function Sources() {
             <td className="r num">{s.tables.length}</td>
             <td className="r num">{s.tables.length ? fmt(s.tables.reduce((a, t) => a + t.rows, 0)) + ' 行' : '—'}</td>
             <td className="sub">{s.updated}</td><td><StatusPill st={statusOf(s.id)} /></td></tr>; })}
-            {!shown.length && <tr><td colSpan={6}><Quiet title="没有符合条件的数据源"><button type="button" className="btn sm" onClick={clearFilters}>清除条件</button></Quiet></td></tr>}
+            {!shown.length && <tr><td colSpan={6}><Empty title="没有符合条件的数据源"><Button onClick={clearFilters}>清除条件</Button></Empty></td></tr>}
           </tbody></table>
       </div>
       {open && <Detail s={open} sel={sel[open.id] || []} st={statusOf(open.id)} onto={ontoOf(open.id)} fieldsOf={fieldsOf}
@@ -116,7 +118,7 @@ export default function Sources() {
       <div className="og-srcd">
         <p>会清除本浏览器里本模块的数据：新生成的本体、新增的数据源、结构变化和推断关系的处理结果、演示页的配置。平台其他内容不受影响。</p>
         <div className="og-srcd-foot"><span className="grow" /><button type="button" className="btn" onClick={() => setDlg(null)}>取消</button>
-          <button type="button" className="btn danger" onClick={() => { reset(); setSel({}); setOpenId('dp'); setFieldsOf(null); clearFilters(); setDlg(null); app.toast('已恢复初始数据。'); }}>重置</button></div>
+          <button type="button" className="btn danger" onClick={() => { app.query({ resource: '' }); reset(); setSel({}); setOpenId('dp'); setFieldsOf(null); clearFilters(); setDlg(null); app.toast('已恢复初始数据。'); }}>重置</button></div>
       </div>
     </Modal>}
   </div>;

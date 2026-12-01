@@ -159,6 +159,8 @@ export function TypeCard({ w, ctx }: Props) {
   const o = ctx.onto; const { state } = useOg();
   const { k, missing } = cardType(o, w, ctx.pick);
   const [moreAttrs, setMoreAttrs] = useState(false); const [moreRels, setMoreRels] = useState(false);
+  // 换了类型就收起
+  const [seen, setSeen] = useState(k); if (seen !== k) { setSeen(k); setMoreAttrs(false); setMoreRels(false); }
   if (!o.types.length) return <EmptyOnto ctx={ctx} />;
   if (!k) return <Quiet title={`类型「${typeName(o, missing!)}」已不在本体里`}>
     {ctx.editing ? <select aria-label="改选类型" value="" onChange={e => ctx.setCfg({ type: e.target.value })}>
@@ -194,13 +196,14 @@ export function Rels({ ctx }: Props) {
   // 实例数变化的单元格闪一下（1.5 秒）
   const counts = useMemo(() => new Map(rels.map(r => [relKey(r), relCount(o, r)])), [o, rels]);
   const prev = useRef(counts); const [flash, setFlash] = useState<string[]>([]);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     const changed = [...counts.entries()].filter(([key, n]) => prev.current.has(key) && prev.current.get(key) !== n).map(([key]) => key);
     prev.current = counts;
     if (!changed.length) return;
-    setFlash(changed); const t = setTimeout(() => setFlash([]), 1500);
-    return () => clearTimeout(t);
+    setFlash(changed); clearTimeout(timer.current); timer.current = setTimeout(() => setFlash([]), 1500);
   }, [counts]);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   // 别处选中关系时，翻到所在页并滚到可见处
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());

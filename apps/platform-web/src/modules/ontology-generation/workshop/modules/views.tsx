@@ -50,11 +50,11 @@ export const MODULES: ModuleDef[] = [
     h: 'l', chart: true, follows: 'any', fromV2: true,
     Component: ({ ctx }) => <Box ctx={ctx} cls="detail"><DetailPanel onto={ctx.onto} pick={ctx.pick} onPick={ctx.setPick} /></Box> },
   { k: 'star', g: '实例', name: '实例星图', desc: '实例样本的关系网：着色、看邻居、找路径、查找、时间回放', ref: 'Semantica 实例浏览（Explorer）；本体总览视图二', foundry: 'Vertex（系统图）；Workshop 中的 Vertex 图部件',
-    h: 'l', chart: true, follows: 'type', fromV2: true, opts: [STAR_COLOR, STAR_TIME],
+    h: 'l', chart: true, follows: 'any', fromV2: true, opts: [STAR_COLOR, STAR_TIME],
     Component: ({ w, ctx }) => { const c = val<StarColor>(w, STAR_COLOR, ctx.onto);
       return <Box ctx={ctx}><InstanceStar key={c} onto={ctx.onto} pick={ctx.pick} onPick={ctx.setPick} defaultColor={c} showTime={val(w, STAR_TIME, ctx.onto) === 'show'} /></Box>; } },
   { k: 'time', g: '时间与变化', name: '时间视图', desc: '每天的变化量、双时间回看、测点走势', ref: '本体总览视图五；双时间参考 Graphiti', foundry: 'Vertex / 地图的时间线；时间序列分析部件',
-    h: 'l', chart: true, fromV2: true, opts: [TIME_TARGET, TIME_CARDS, TIME_RANGE],
+    h: 'l', chart: true, follows: 'inst', fromV2: true, opts: [TIME_TARGET, TIME_CARDS, TIME_RANGE],
     Component: ({ w, ctx }) => <Box ctx={ctx}><TimeView onto={ctx.onto} pick={ctx.pick} target={val<TimeTarget>(w, TIME_TARGET, ctx.onto)} cards={val<TimeCards>(w, TIME_CARDS, ctx.onto)} range={val<TimeRange>(w, TIME_RANGE, ctx.onto)} /></Box> },
   { k: 'banner', g: '时间与变化', name: '结构变化提示', desc: '数据源表结构变化时，提示更新本体或忽略', ref: '本体总览 · 结构变化提示', foundry: '模式变更迁移（Schema migrations）；健康检查的 Schema 检查',
     h: 'xs', bare: true, fromV2: true,
