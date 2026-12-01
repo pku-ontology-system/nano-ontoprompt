@@ -166,10 +166,10 @@ export function InstCard({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
 const NBR_STYLE: cytoscape.StylesheetJson = [
   { selector: 'node', style: { 'background-color': 'data(color)', label: 'data(label)', 'font-size': 10, 'font-family': FONT, width: 14, height: 14, color: '#3D4B58', 'text-valign': 'bottom', 'text-margin-y': 3 } },
   { selector: 'node[c = 1]', style: { width: 28, height: 28, 'font-size': 13, 'font-weight': 'bold', 'border-width': 3, 'border-color': '#17212B' } },
-  { selector: 'node[agg = 1]', style: { shape: 'round-rectangle', width: 'label', height: 16, padding: '3px', 'text-valign': 'center', 'text-margin-y': 0, 'background-opacity': .16, 'border-width': 1, 'border-color': 'data(color)', 'border-style': 'dashed', color: '#253342' } },
+  { selector: 'node[agg = 1]', style: { shape: 'round-rectangle', width: 'label', height: 16, padding: '3px', 'text-valign': 'center', 'text-margin-y': 0, 'background-opacity': .16, 'border-width': 1, 'border-color': 'data(color)', 'border-style': 'dashed', color: '#172238' } },
   { selector: 'node:active', style: { 'overlay-opacity': .08 } },
   { selector: 'edge', style: { width: 1, 'line-color': '#C3CCD5', 'curve-style': 'straight' } },
-  { selector: 'edge.hover', style: { width: 2, 'line-color': '#286da9' } },
+  { selector: 'edge.hover', style: { width: 2, 'line-color': '#2f6cf6' } },
 ];
 const NBR_LAYOUT = { name: 'concentric', concentric: (n: cytoscape.NodeSingular) => n.data('c') ? 2 : 1, levelWidth: () => 1, padding: 20, minNodeSpacing: 18, animate: false } as cytoscape.LayoutOptions;
 /** 每种关系最多画 8 个邻居，整张图最多 40 个节点 */

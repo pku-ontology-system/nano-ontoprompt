@@ -58,7 +58,7 @@ function Methods({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
       const data = visible.map((b, i) => ({ name: b.key, value: list[i].length, itemStyle: { color: b.color }, names: list[i].map(x => x.label), tot })).filter(d => d.value > 0);
       return {
         series: { type: 'pie', radius, center: [cx, '50%'], minAngle: 2, avoidLabelOverlap: false, label: { show: false }, labelLine: { show: false }, emphasis: { scaleSize: 4 }, data },
-        title: { text: String(tot), subtext: title, left: cx, top: 'middle', textAlign: 'center', itemGap: 2, textStyle: { fontSize: 20, fontWeight: 600, color: '#253342' }, subtextStyle: { fontSize: 11, color: '#7d8997' } },
+        title: { text: String(tot), subtext: title, left: cx, top: 'middle', textAlign: 'center', itemGap: 2, textStyle: { fontSize: 20, fontWeight: 600, color: '#172238' }, subtextStyle: { fontSize: 11, color: '#7d8997' } },
       };
     };
     const rings = scope === 'split'

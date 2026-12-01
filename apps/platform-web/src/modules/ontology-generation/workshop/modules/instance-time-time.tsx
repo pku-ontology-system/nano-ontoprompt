@@ -8,7 +8,7 @@ import type { ModCtx, WidgetCfg } from '../types';
 import { byId, dailyRows, fmtN, genDay, liveSum, nodeMap, pickedInst, weekday, type DayRow } from './instance-time-util';
 
 const fill = (ctx: ModCtx) => ctx.height === 'auto' ? { height: 300 } : { height: '100%' };
-const tipBox = { backgroundColor: '#fff', borderColor: '#dce3e9', textStyle: { color: '#253342', fontSize: 12 } };
+const tipBox = { backgroundColor: '#fff', borderColor: '#e0e5ec', textStyle: { color: '#172238', fontSize: 12 } };
 
 // ================= 每日变化量 =================
 /** 某天的量低于前 7 天均值的一半（只算正常的日子，不算首次生成和生成前） */
@@ -46,7 +46,7 @@ export function Daily({ w, ctx }: { w: WidgetCfg; ctx: ModCtx }) {
     if (pre.length) Object.assign(series[0], { markArea: { silent: true, itemStyle: { color: '#F1F3F5' }, label: { color: '#8395a4', fontSize: 11, position: 'insideTop' }, data: [[{ name: '尚未生成', xAxis: pre[0].day }, { xAxis: pre[pre.length - 1].day }]] } });
     return {
       grid: { left: 48, right: 14, top: 30, bottom: 26 },
-      legend: split ? { right: 10, top: 2, itemWidth: 10, itemHeight: 10, textStyle: { fontSize: 11, color: '#66788a' }, data: ['新增', '修改'] } : undefined,
+      legend: split ? { right: 10, top: 2, itemWidth: 10, itemHeight: 10, textStyle: { fontSize: 11, color: '#65748a' }, data: ['新增', '修改'] } : undefined,
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, ...tipBox, formatter: (ps: unknown) => {
         const i = (ps as { dataIndex: number }[])[0]?.dataIndex ?? 0; const r = rows[i]; if (!r) return '';
         const head = `<b>${r.day} ${weekday(r.day)}</b>`;
@@ -96,7 +96,7 @@ export function Calendar({ ctx }: { w: WidgetCfg; ctx: ModCtx }) {
         range: [ymd(DAILY[0].day), ymd(DAILY[DAILY.length - 1].day)], cellSize: ['auto', 16], top: 26, left: 30, right: 14, orient: 'horizontal',
         itemStyle: { color: '#FAFBFC', borderColor: '#fff', borderWidth: 2 }, splitLine: { show: true, lineStyle: { color: '#5e6b78', width: 1 } },
         dayLabel: { firstDay: 0, nameMap: ['日', '一', '二', '三', '四', '五', '六'], fontSize: 10, color: '#8395a4' },
-        monthLabel: { nameMap: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'], color: '#66788a', fontSize: 11 },
+        monthLabel: { nameMap: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'], color: '#65748a', fontSize: 11 },
         yearLabel: { show: false },
       },
       series: [

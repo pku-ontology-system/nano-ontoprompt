@@ -49,7 +49,7 @@ export function TimeView({ onto, pick, target = 'fixed', cards = 'all', range = 
   const before = (day: string) => day < first;
   const daily: EOption = {
     grid: { left: 52, right: 20, top: 30, bottom: 26 },
-    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: '#66788a', fontSize: 12 }, data: ['新增', '修改'] },
+    legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: '#65748a', fontSize: 12 }, data: ['新增', '修改'] },
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: (ps: P[]) => { const r = rows[ps[0].dataIndex]; return before(r.day) ? `${r.day}：尚未生成` : `${r.day}<br/>新增 ${fmt(r.added)} 条<br/>修改 ${fmt(r.changed)} 条`; } },
     xAxis: { ...AX, type: 'category', data: days, axisLabel: { ...AX.axisLabel, interval: span > 10 ? 6 : 0 } },
     yAxis: { ...AX, type: 'log', min: 1, logBase: 10, axisLabel: { ...AX.axisLabel, formatter: (v: number) => fmt(v) } },

@@ -114,7 +114,7 @@ function toHtml(o: Onto, paras: DocPara[]) {
 <p>来自 ${s.src ? s.src.map(t => `<code>${htmlEsc(t)}</code>`).join('、') : '—'}。${htmlEsc(s.attrs)}${htmlEsc(s.rel)}</p>`; }).join('\n');
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>${htmlEsc(o.name)} 说明书</title>
-<style>body{font:14px/1.7 "Microsoft YaHei","PingFang SC",sans-serif;color:#253342;max-width:820px;margin:32px auto;padding:0 16px}h1{font-size:22px}h2{font-size:16px;margin:20px 0 4px}small{color:#8395a4;font-weight:400}code{font-family:Menlo,Consolas,monospace;background:#f3f5f7;padding:0 4px;border-radius:3px}.sub{color:#66788a}</style></head>
+<style>body{font:14px/1.7 "Microsoft YaHei","PingFang SC",sans-serif;color:#172238;max-width:820px;margin:32px auto;padding:0 16px}h1{font-size:22px}h2{font-size:16px;margin:20px 0 4px}small{color:#8395a4;font-weight:400}code{font-family:Menlo,Consolas,monospace;background:#f7f8fa;padding:0 4px;border-radius:3px}.sub{color:#65748a}</style></head>
 <body><h1>${htmlEsc(o.name)} 说明书</h1><p class="sub">${htmlEsc(o.name)} · v${o.ver} · 导出时间 ${nowText()}</p><p class="sub">由本体自动生成，共 ${paras.length} 个类型。</p>
 ${body}
 </body></html>`;

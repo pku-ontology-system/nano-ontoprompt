@@ -49,11 +49,11 @@ export function Tree({ ctx }: Props) {
         const list = cur.allK.includes(k) || attrs.length <= MAX_ATTRS ? attrs : attrs.slice(0, MAX_ATTRS);
         const name = `${typeName(o, k)}（${thousands(typeCount(o, k))}）`; typeW = Math.max(typeW, textWidth(name));
         const leaves: TreeNode[] = list.map(a => { const n = a[0] + ' · ' + a[1]; if (tOpen) attrW = Math.max(attrW, textWidth(n)); return { name: n, symbol: 'circle', symbolSize: 6, itemStyle: { color: '#B8C2CC' }, label: RIGHT }; });
-        if (list.length < attrs.length) leaves.push({ name: `还有 ${attrs.length - list.length} 个属性`, moreK: k, symbolSize: 6, itemStyle: { color: '#fff', borderColor: '#286da9' }, label: { ...RIGHT, color: '#286da9' } });
+        if (list.length < attrs.length) leaves.push({ name: `还有 ${attrs.length - list.length} 个属性`, moreK: k, symbolSize: 6, itemStyle: { color: '#fff', borderColor: '#2f6cf6' }, label: { ...RIGHT, color: '#2f6cf6' } });
         if (open && cur.root) { rows += tOpen ? Math.max(1, leaves.length) : 1; if (tOpen && leaves.length) anyOpen = true; }
         return { name, k, collapsed: !tOpen, symbol: 'circle', itemStyle: { color: typeDef(o, k).color }, label: RIGHT, children: leaves };
       });
-      if (shown.length < ks.length) { typeNodes.push({ name: `还有 ${ks.length - shown.length} 个类型`, moreG: g, symbolSize: 7, itemStyle: { color: '#fff', borderColor: '#286da9' }, label: { ...RIGHT, color: '#286da9' } }); if (open && cur.root) rows++; }
+      if (shown.length < ks.length) { typeNodes.push({ name: `还有 ${ks.length - shown.length} 个类型`, moreG: g, symbolSize: 7, itemStyle: { color: '#fff', borderColor: '#2f6cf6' }, label: { ...RIGHT, color: '#2f6cf6' } }); if (open && cur.root) rows++; }
       if (!open && cur.root) rows++;
       return { name: g, gid: g, collapsed: !open, symbol: 'emptyCircle', itemStyle: { color: '#fff', borderColor: '#9AA6B2', borderWidth: 1.5 }, label: LEFT, children: typeNodes };
     });

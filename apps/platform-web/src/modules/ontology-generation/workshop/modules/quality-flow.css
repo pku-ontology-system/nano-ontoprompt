@@ -37,7 +37,7 @@
 .og .qf-pi-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: 12px; }
 .og .qf-pi-act { display: flex; align-items: center; gap: 8px; flex: none; }
 .og .qf-conf { display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); }
-.og .qf-conf-bar { width: 90px; height: 5px; border-radius: 3px; background: var(--line2); overflow: hidden; }
+.og .qf-conf-bar { width: 90px; height: 5px; border-radius: 7px; background: var(--line2); overflow: hidden; }
 .og .qf-conf-bar i { display: block; height: 100%; background: #8C7AE6; }
 .og .qf-conf-bar.low i { background: #E08A2E; }
 .og .qf-pager { display: flex; align-items: center; justify-content: center; gap: 10px; }
@@ -83,7 +83,7 @@
 .og .qf-upi { padding: 12px 14px; }
 .og .qf-upi-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .og .qf-upi-h b { font-size: 13px; }
-.og .qf-tag { font-size: 11px; color: var(--sub); background: var(--line2); border-radius: 3px; padding: 0 6px; line-height: 18px; }
+.og .qf-tag { font-size: 11px; color: var(--sub); background: var(--line2); border-radius: 7px; padding: 0 6px; line-height: 18px; }
 .og .qf-upi .og-kv dd { overflow-wrap: anywhere; }
 .og .qf-fold { display: block; margin-top: 8px; font-size: 12px; }
 .og .qf-up-foot { margin-top: 10px; }
@@ -95,7 +95,7 @@
 .og .qf-note { display: block; color: var(--mute); font-size: 11px; margin-top: 2px; }
 .og .qf-sec { margin: 14px 0 6px; }
 .og .qf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.og .qf-chips button { background: var(--line2); color: var(--ink2); border-radius: 4px; padding: 3px 10px; font-size: 12px; }
+.og .qf-chips button { background: var(--line2); color: var(--ink2); border-radius: 10px; padding: 3px 10px; font-size: 12px; }
 .og .qf-chips button.on { background: var(--brand-bg); color: var(--brand); }
 .og .qf-chips button.more { background: transparent; color: var(--brand); }
 .og .qf-consumer { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); max-width: 360px; }
