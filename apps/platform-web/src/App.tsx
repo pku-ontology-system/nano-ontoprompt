@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Context, Link, type AppContext } from './context';
-import { date, notices, readState, resourceHref, resourceIcon, storageKey, toolHref, tools, type Resource, type State } from './model';
+import { date, notices, PLATFORM_NAME, readState, resourceHref, resourceIcon, storageKey, toolHref, tools, type Resource, type State } from './model';
 import { Icon, Modal, Button } from './ui';
 import { Home, Portal, Files, GlobalSearch, Recent, Notifications, Updates, Workbench, Templates, Settings, Admin, ToolPage, ResourceError } from './pages';
 export default function App() {
@@ -103,7 +103,7 @@ export default function App() {
     const contextTool = tool || tools.find(t => t.id === ({ '/workbench': 't40', '/templates': 't50', '/admin': 't60' } as Record<string, string>)[pathname]);
     const title = tool?.name || labels[pathname] || '找不到页面';
     const displayTitle = pathname === '/recent' ? '首页' : title;
-    useEffect(() => { document.title = title + ' · 决策平台'; }, [title]);
+    useEffect(() => { document.title = title + ' · ' + PLATFORM_NAME; }, [title]);
     let body: React.ReactNode;
     if (pathname.startsWith('/tool/'))
         body = !tool ? <ResourceError title="找不到工具"/> : resourceId && (!currentResource || currentResource.state) ? <ResourceError title={currentResource?.state === 'denied' ? '无法访问此资源' : currentResource?.state === 'offline' ? '资源暂时不可用' : '资源不存在或已移除'} retry={currentResource?.state === 'offline'}/> : <ToolPage tool={tool} resource={currentResource}/>;
@@ -112,14 +112,14 @@ export default function App() {
     const unread = notices.filter(n => !state.read.includes(n.id)).length;
     return <Context.Provider value={a}>{!state.signedIn ? <div className="signin">
 <Icon name="Layers3" size={42}/>
-<h1>决策平台</h1>
+<h1>{PLATFORM_NAME}</h1>
 <p>继续当前工作</p>
 <Button primary onClick={() => update(s => ({ ...s, signedIn: true }))}>进入平台</Button>
 </div> : <div className={'shell ' + (state.collapsed ? 'collapsed' : '')}>
 <aside className="global" aria-label="全局导航" inert={account || notifying}>
 <div className="brand">
 <span className="brand-mark"/>
-<b>决策平台</b>
+<b>{PLATFORM_NAME}</b>
 <button aria-label={state.collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={!state.collapsed} title="切换侧栏 Ctrl+O" onClick={() => update(s => ({ ...s, collapsed: !s.collapsed }))}>
 <Icon name="PanelLeftClose"/>
 </button>
