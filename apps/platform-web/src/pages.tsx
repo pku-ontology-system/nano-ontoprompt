@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useApp } from './context';
-import { announcements, categories, match, notices, resourceHref, resourceIcon, toolHref, tools, type Resource, type Tool } from './model';
+import { announcements, categories, DEFAULT_HOME_TITLE, match, notices, resourceHref, resourceIcon, toolHref, tools, type Resource, type Tool } from './model';
 import { Button, Empty, Icon, Preview, Search } from './ui';
 export { Workbench, Templates, Settings, Admin, ToolPage } from './special';
 export function Star({ id, name }: {
@@ -53,7 +53,7 @@ export function ResourceList({ items, columns = false, actions = false }: {
 </tr>)}</tbody>
 </table>; }
 const boardOrder = ['数据集成与治理', '本体与语义', '分析与推演', '应用开发', '实施与交付'];
-export function Home() { const a = useApp(); const recent = a.state.recent.map(x => ({ record: x, resource: a.state.resources.find(r => r.id === x.id) })).filter(x => x.resource && !x.resource.state).slice(0, 4); const pending = notices.filter(n => n.kind === '待审核' && !a.state.read.includes(n.id)).length; const results = notices.filter(n => n.kind === '任务结果' && !a.state.read.includes(n.id)).length; const zone = a.state.timezone === 'browser' ? 'America/Chicago' : a.state.timezone; const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: false, timeZone: zone }).format(new Date())); const greeting = hour < 11 ? '早上好' : hour < 18 ? '下午好' : '晚上好'; const heading = a.state.home.title === '欢迎使用决策平台' ? `${greeting}，${a.state.profile.name}` : a.state.home.title; return <div className="home-v03">
+export function Home() { const a = useApp(); const recent = a.state.recent.map(x => ({ record: x, resource: a.state.resources.find(r => r.id === x.id) })).filter(x => x.resource && !x.resource.state).slice(0, 4); const pending = notices.filter(n => n.kind === '待审核' && !a.state.read.includes(n.id)).length; const results = notices.filter(n => n.kind === '任务结果' && !a.state.read.includes(n.id)).length; const zone = a.state.timezone === 'browser' ? 'America/Chicago' : a.state.timezone; const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: false, timeZone: zone }).format(new Date())); const greeting = hour < 11 ? '早上好' : hour < 18 ? '下午好' : '晚上好'; const heading = a.state.home.title === DEFAULT_HOME_TITLE ? `${greeting}，${a.state.profile.name}` : a.state.home.title; return <div className="home-v03">
 <header className="home-v03-head">
 <div>
 <h1>{heading}</h1>
