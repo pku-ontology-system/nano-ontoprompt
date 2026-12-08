@@ -14,6 +14,6 @@ export interface ToolModule {
   syncResources?: (s: State) => State;
 }
 export const toolModules: Record<string, ToolModule> = {
-  t10: { tabs: [{ name: '数据源', icon: 'Database' }, { name: '本体总览', icon: 'Network' }, { name: '演示搭建', icon: 'PanelsTopLeft' }], workspaceTab: '本体总览', Workspace: lazy(() => import('./ontology-generation')), syncResources: s => syncOntoResources(s) },
+  t10: { tabs: [{ name: '数据源', icon: 'Database' }, { name: '本体管理', icon: 'Box' }, { name: '本体总览', icon: 'Network' }, { name: '演示搭建', icon: 'PanelsTopLeft' }], workspaceTab: '本体总览', Workspace: lazy(() => import('./ontology-generation')), syncResources: s => syncOntoResources(s) },
 };
 export const withModuleResources = (s: State): State => Object.values(toolModules).reduce((a, m) => m.syncResources ? m.syncResources(a) : a, s);
