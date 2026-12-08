@@ -35,9 +35,10 @@ function Wizard({ title, steps, step, setStep, canNext, onDone, onClose, doneTex
       {last ? <Button primary disabled={!canNext} onClick={onDone}>{doneText}</Button> : <Button primary disabled={!canNext} onClick={() => setStep(step + 1)}>下一步</Button>}</div>
   </Modal>;
 }
-function SaveTo() {
+function SaveTo({ ai = false }: { ai?: boolean }) {
   const { b } = useOm();
-  return <div className="og-om-saveto"><Icon name="GitBranch" size={16} /><div><b>保存到分支「{b?.name}」</b><p className="sub">创建后先是未保存的编辑。点底部的「保存」做检查，再发提案，审阅通过后合并进主干。</p></div></div>;
+  if (b) return <div className="og-om-saveto"><Icon name="GitBranch" size={16} /><div><b>保存到分支「{b.name}」</b><p className="sub">创建后先是未保存的编辑。点底部的「保存」做检查，再发提案，审阅通过后合并进主干。</p></div></div>;
+  return <div className="og-om-saveto"><Icon name="ShieldCheck" size={16} /><div><b>保存到主干</b><p className="sub">创建后先是未保存的编辑。点底部的「保存」做检查后生效。{ai ? <b>这次用了 AI 生成的结果，保存时会转成提案，审阅通过才进主干。</b> : '要别人审阅的话，可以先新建分支。'}</p></div></div>;
 }
 
 const baseOf = (dtype: string): Base => /int/.test(dtype) ? '整数' : /float|double|numeric|decimal/.test(dtype) ? '小数' : /timestamp/.test(dtype) ? '日期时间' : /date/.test(dtype) ? '日期' : /bool/.test(dtype) ? '布尔' : '文本';
@@ -47,7 +48,7 @@ const guessTitle = (ps: OProp[]) => ps.find(p => /名称|姓名/.test(p.name)) |
 
 // ---------- 对象类型 ----------
 function TypeWizard({ onClose, go }: { onClose: () => void; go: Go }) {
-  const { m, s, edit } = useOm(); const tables = allTables();
+  const { s, edit } = useOm(); const tables = allTables();
   const [step, setStep] = useState(0);
   const [useDs, setUseDs] = useState(true); const [ds, setDs] = useState('');
   const [name, setName] = useState(''); const [plural, setPlural] = useState(''); const [desc, setDesc] = useState(''); const [group, setGroup] = useState(''); const [icon, setIcon] = useState('Box');
@@ -59,8 +60,8 @@ function TypeWizard({ onClose, go }: { onClose: () => void; go: Go }) {
     setName(nm); setPlural(nm); setDesc(t.cn + '（' + t.name + '）'); const ps = propsFromTable(t); setProps(ps); setPk(guessPk(ps, t)?.id || ''); setTitle(guessTitle(ps)?.id || ''); };
   useEffect(() => { if (!useDs && !props.length) { setProps([{ id: 'p1', name: '编号', api: 'id', base: '文本', col: null, status: '启用', vis: '突出', desc: '', unit: '', vt: null, shared: null, method: '手动', sample: '' }]); setPk('p1'); } }, [useDs, props.length]);
   // AI 一键填写：名称、描述、主键、标题、每个属性的中文名和类型。人可以接着改
-  const [aiBusy, setAiBusy] = useState(false);
-  const aiFill = () => { if (!tb) return; setAiBusy(true); setTimeout(() => { const r = aiType(tb); setName(r.name); setPlural(r.name); setDesc(r.desc); setProps(r.props); setPk(r.pk); setTitle(r.title); setAiBusy(false); }, 500); };
+  const [aiBusy, setAiBusy] = useState(false); const [usedAi, setUsedAi] = useState(false);
+  const aiFill = () => { if (!tb) return; setAiBusy(true); setUsedAi(true); setTimeout(() => { const r = aiType(tb); setName(r.name); setPlural(r.name); setDesc(r.desc); setProps(r.props); setPk(r.pk); setTitle(r.title); setAiBusy(false); }, 500); };
   const AiBtn = () => tb ? <div className="og-om-aibar"><Icon name="Sparkles" size={14} /><span>可以自己填，也可以让 AI 按表名和列注释一键填好，再改。</span><Button onClick={aiFill} disabled={aiBusy}>{aiBusy ? 'AI 填写中…' : 'AI 一键填写'}</Button></div> : null;
   const steps = ['数据源', '元数据', '属性', '动作', '保存位置'];
   const ok = [!useDs || !!ds, !!name.trim(), !!pk && !!title && props.every(p => p.name.trim()), true, true][step];
@@ -71,7 +72,7 @@ function TypeWizard({ onClose, go }: { onClose: () => void; go: Go }) {
       t.api = /^[A-Za-z]/.test(t.api) ? t.api.replace(/^\w/, c => c.toUpperCase()) : 'Type' + id; if (ss.types.some(y => y.api === t.api)) t.api += id.toUpperCase();
       ss.types.push(t); if (group) ss.groups.find(g => g.id === group)?.types.push(id);
       acts.forEach(op => { const aid = newId(x, 'actions', 'a'); ss.actions.push({ id: aid, name: op + t.name, api: (op === '新建' ? 'create' : op === '修改' ? 'edit' : 'delete') + t.api, desc: '向导生成的标准动作', rules: [{ op, type: id }], params: op === '新建' ? props.map(p => ({ name: p.name, base: p.base })) : [{ name: t.name, base: '文本' }], who, status: '试验' }); });
-    }); x.recent = [id, ...x.recent].slice(0, 6); });
+    }, usedAi ? ['types:' + id] : []); x.recent = [id, ...x.recent].slice(0, 6); });
     onClose(); go('t:' + id);
   };
   return <Wizard title="新建对象类型" steps={steps} step={step} setStep={setStep} canNext={ok} onDone={done} onClose={onClose}>
@@ -107,8 +108,7 @@ function TypeWizard({ onClose, go }: { onClose: () => void; go: Go }) {
       {(['新建', '修改', '删除'] as RuleOp[]).map(op => <label key={op} className="og-om-check"><input type="checkbox" checked={acts.includes(op)} onChange={e => setActs(e.target.checked ? [...acts, op] : acts.filter(a => a !== op))} />{op}「{name || '对象'}」</label>)}
       <label>谁能执行<input value={who} onChange={e => setWho(e.target.value)} /></label>
     </div>}
-    {step === 4 && <SaveTo />}
-    {m && null}
+    {step === 4 && <SaveTo ai={usedAi} />}
   </Wizard>;
 }
 
@@ -124,11 +124,11 @@ function LinkWizard({ onClose, go }: { onClose: () => void; go: Go }) {
   const ok = [true, !!a && !!b && (kind !== '外键' || !!fk) && (kind !== '连接表' || !!join) && (kind !== '中间对象' || !!via), !!aName.trim() && !!bName.trim(), true][step];
   const KINDS: [LinkKind, string, string][] = [['外键', '外键', '一对一、多对一：一端的属性等于另一端的主键'], ['连接表', '连接表', '多对多：一张表里同时有两端的主键'], ['中间对象', '中间对象', '关系本身有属性，比如“分配”有开始时间']];
   const fromHint = hints.find(h => h.a === a && h.b === b && h.fk === fk);
-  const done = () => { let id = ''; edit(x => { id = newId(x, 'links', 'l'); ops.work(x, ss => { ss.links.push({ id, kind, a, b, aName: aName.trim(), bName: bName.trim(), card: kind === '连接表' ? '多对多' : card, fk: kind === '外键' ? fk : null, join: kind === '连接表' ? join : null, via: kind === '中间对象' ? via : null, status: '试验', method: fromHint ? 'AI 推荐，人工确认' : '手动', conf: fromHint?.conf ?? null, desc: fromHint?.why || '' }); }); }); onClose(); go('l:' + id); };
+  const done = () => { let id = ''; edit(x => { id = newId(x, 'links', 'l'); ops.work(x, ss => { ss.links.push({ id, kind, a, b, aName: aName.trim(), bName: bName.trim(), card: kind === '连接表' ? '多对多' : card, fk: kind === '外键' ? fk : null, join: kind === '连接表' ? join : null, via: kind === '中间对象' ? via : null, status: '试验', method: fromHint ? 'AI 推荐，人工确认' : '手动', conf: fromHint?.conf ?? null, desc: fromHint?.why || '' }); }, fromHint ? ['links:' + id] : []); }); onClose(); go('l:' + id); };
   return <Wizard title="新建链接类型" steps={steps} step={step} setStep={setStep} canNext={ok} onDone={done} onClose={onClose}>
     {step === 0 && <div className="og-om-form">
       <AiHints title="AI 推荐的关系" empty="AI 没有找到新的关系。可以在下面自己选。" items={hints.map(h => ({ key: h.a + h.b + h.fk, main: `${tName(s, h.a)} → ${h.aName} → ${tName(s, h.b)}`, sub: `${h.why} · 置信度 ${h.conf}`, use: () => { setKind('外键'); setA(h.a); setB(h.b); setFk(h.fk); setAName(h.aName); setBName(h.bName); setStep(2); } }))}
-        all={hints.length > 1 ? () => { edit(x => { ops.work(x, ss => { hints.forEach(h => ss.links.push({ id: newId(x, 'links', 'l'), kind: '外键', a: h.a, b: h.b, aName: h.aName, bName: h.bName, card: '多对一', fk: h.fk, join: null, via: null, status: '试验', method: 'AI 推荐', conf: h.conf, desc: h.why })); }); }); onClose(); go('links'); } : undefined} />
+        all={hints.length > 1 ? () => { edit(x => { const keys: string[] = []; ops.work(x, ss => { hints.forEach(h => { const id = newId(x, 'links', 'l'); keys.push('links:' + id); ss.links.push({ id, kind: '外键', a: h.a, b: h.b, aName: h.aName, bName: h.bName, card: '多对一', fk: h.fk, join: null, via: null, status: '试验', method: 'AI 推荐', conf: h.conf, desc: h.why }); }); }, keys); }); onClose(); go('links'); } : undefined} />
       <div className="og-om-sub">或者自己选关系类型</div>
       <div className="og-om-choice col">{KINDS.map(([k, n, d]) => <button key={k} type="button" className={kind === k ? 'on' : ''} onClick={() => setKind(k)}><b>{n}</b><small>{d}</small></button>)}</div></div>}
     {step === 1 && <div className="og-om-form">
@@ -143,7 +143,7 @@ function LinkWizard({ onClose, go }: { onClose: () => void; go: Go }) {
       <div className="og-om-two"><label>{tName(s, a)} → {tName(s, b)}<input autoFocus value={aName} onChange={e => setAName(e.target.value)} placeholder="如 属于" /></label><label>{tName(s, b)} → {tName(s, a)}<input value={bName} onChange={e => setBName(e.target.value)} placeholder="如 包含" /></label></div>
       {kind === '外键' && <label>基数<select value={card} onChange={e => setCard(e.target.value as Card)}><option>多对一</option><option>一对一</option></select></label>}
     </div>}
-    {step === 3 && <SaveTo />}
+    {step === 3 && <SaveTo ai={!!fromHint} />}
   </Wizard>;
 }
 
@@ -151,15 +151,15 @@ function LinkWizard({ onClose, go }: { onClose: () => void; go: Go }) {
 function ActionWizard({ onClose, go }: { onClose: () => void; go: Go }) {
   const app = useApp(); const { s, edit } = useOm(); const pre = (app.params.get('om') || '').startsWith('t:') ? (app.params.get('om') || '').slice(2) : (s.types[0]?.id || '');
   const [step, setStep] = useState(0); const [rules, setRules] = useState<{ op: RuleOp; type: string }[]>([{ op: '修改', type: pre }]);
-  const [params, setParams] = useState<{ name: string; base: Base }[]>([]); const [name, setName] = useState(''); const [desc, setDesc] = useState(''); const [who, setWho] = useState('本体编辑者');
+  const [params, setParams] = useState<{ name: string; base: Base }[]>([]); const [name, setName] = useState(''); const [desc, setDesc] = useState(''); const [who, setWho] = useState('本体编辑者'); const [usedAi, setUsedAi] = useState(false);
   const autoParams = (rs: typeof rules) => rs.flatMap(r => { const t = s.types.find(x => x.id === r.type); if (!t) return []; return r.op === '新建' ? t.props.filter(p => p.id !== t.pk).map(p => ({ name: p.name, base: p.base })) : [{ name: t.name, base: '文本' as Base }]; });
   const steps = ['规则', '参数', '名称和权限'];
   const ok = [rules.length > 0 && rules.every(r => r.type), params.every(p => p.name.trim()), !!name.trim()][step];
   const next = (n: number) => { if (step === 0 && n === 1 && !params.length) setParams(autoParams(rules)); if (n === 2 && !name) { const r = rules[0]; setName(r.op + tName(s, r.type)); } setStep(n); };
-  const done = () => { let id = ''; edit(x => { id = newId(x, 'actions', 'a'); ops.work(x, ss => { ss.actions.push({ id, name: name.trim(), api: 'action' + id.toUpperCase(), desc, rules, params, who, status: '试验' }); }); }); onClose(); go('a:' + id); };
+  const done = () => { let id = ''; edit(x => { id = newId(x, 'actions', 'a'); ops.work(x, ss => { ss.actions.push({ id, name: name.trim(), api: 'action' + id.toUpperCase(), desc, rules, params, who, status: '试验' }); }, usedAi ? ['actions:' + id] : []); }); onClose(); go('a:' + id); };
   return <Wizard title="新建动作类型" steps={steps} step={step} setStep={next} canNext={ok} onDone={done} onClose={onClose}>
     {step === 0 && <div className="og-om-form">
-      <AiHints title={'AI 推荐的动作' + (pre ? '（' + tName(s, pre) + '）' : '')} empty="AI 没有新的推荐。" items={aiActions(s, rules[0]?.type || pre).map(h => ({ key: h.name, main: h.name, sub: h.desc + ' · 参数：' + h.params.map(x => x.name).join('、'), use: () => { setRules(h.rules); setParams(h.params); setName(h.name); setDesc(h.desc); setStep(2); } }))} />
+      <AiHints title={'AI 推荐的动作' + (pre ? '（' + tName(s, pre) + '）' : '')} empty="AI 没有新的推荐。" items={aiActions(s, rules[0]?.type || pre).map(h => ({ key: h.name, main: h.name, sub: h.desc + ' · 参数：' + h.params.map(x => x.name).join('、'), use: () => { setRules(h.rules); setParams(h.params); setName(h.name); setDesc(h.desc); setUsedAi(true); setStep(2); } }))} />
       <div className="og-om-sub">或者自己写规则</div><p className="sub">规则说明这个动作会改哪些对象：修改、新建还是删除。</p>
       {rules.map((r, i) => <div key={i} className="og-om-row"><select aria-label="操作" value={r.op} onChange={e => setRules(rules.map((q, j) => j === i ? { ...q, op: e.target.value as RuleOp } : q))}>{['修改', '新建', '删除'].map(o => <option key={o}>{o}</option>)}</select>
         <select aria-label="对象类型" value={r.type} onChange={e => setRules(rules.map((q, j) => j === i ? { ...q, type: e.target.value } : q))}><option value="">（选）</option>{s.types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
@@ -169,7 +169,7 @@ function ActionWizard({ onClose, go }: { onClose: () => void; go: Go }) {
       {params.map((p, i) => <div key={i} className="og-om-row"><input aria-label="参数名" value={p.name} onChange={e => setParams(params.map((q, j) => j === i ? { ...q, name: e.target.value } : q))} /><select aria-label="参数类型" value={p.base} onChange={e => setParams(params.map((q, j) => j === i ? { ...q, base: e.target.value as Base } : q))}>{BASES.map(b => <option key={b}>{b}</option>)}</select>
         <button type="button" className="og-om-x" aria-label="删除这个参数" onClick={() => setParams(params.filter((_, j) => j !== i))}><Icon name="X" size={14} /></button></div>)}
       <button type="button" className="og-om-link" onClick={() => setParams([...params, { name: '', base: '文本' }])}>+ 加一个参数</button></div>}
-    {step === 2 && <div className="og-om-form"><label>名称<input autoFocus value={name} onChange={e => setName(e.target.value)} /></label><label>描述<textarea rows={2} value={desc} onChange={e => setDesc(e.target.value)} /></label><label>谁能执行<input value={who} onChange={e => setWho(e.target.value)} /></label><SaveTo /></div>}
+    {step === 2 && <div className="og-om-form"><label>名称<input autoFocus value={name} onChange={e => setName(e.target.value)} /></label><label>描述<textarea rows={2} value={desc} onChange={e => setDesc(e.target.value)} /></label><label>谁能执行<input value={who} onChange={e => setWho(e.target.value)} /></label><SaveTo ai={usedAi} /></div>}
   </Wizard>;
 }
 

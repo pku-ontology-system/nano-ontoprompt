@@ -2,7 +2,7 @@
    修改规则：主干受保护，只能通过合并提案改；编辑都写在当前分支的 work 里，保存后进入 snap。 */
 import { useCallback, useMemo } from 'react';
 import { useOg } from '../store';
-import { branchOf, clone, conflicts, diff, check, fresh, merge, now, viewSnap, ME, type Branch, type OmOnto, type Snap } from './model';
+import { apply, branchOf, clone, conflicts, diff, check, fresh, merge, now, viewSnap, ME, type Branch, type OmOnto, type Snap } from './model';
 
 export function useOm() {
   const { state, mutate, onto } = useOg();
@@ -23,17 +23,30 @@ export const ops = {
     m.hist.unshift({ at: now(), who: b.by, text: `新建分支「${b.name}」`, branch: b.name });
     return b;
   },
-  /** 在当前分支上编辑（还没保存） */
-  work(m: OmOnto, fn: (s: Snap) => void) { const b = branchOf(m); if (!b || b.state !== 'open') return false; fn(b.work); return true; },
-  /** 保存：有错误时不保存 */
-  save(m: OmOnto) {
-    const b = branchOf(m); if (!b) return false;
+  /** 编辑（还没保存）：在分支上写进分支，在主干上写进主干的草稿。ai 是这次改动由 AI 生成的资源键，主干上保存时会转成提案 */
+  work(m: OmOnto, fn: (s: Snap) => void, ai: string[] = []) {
+    const b = branchOf(m); if (b) { if (b.state !== 'open') return false; fn(b.work); return true; }
+    m.work ||= clone(m.main); fn(m.work); if (ai.length) m.ai = [...new Set([...(m.ai || []), ...ai])]; return true;
+  },
+  /** 保存：有错误时不保存。在主干上：手动的改动直接进主干（版本加 1），AI 生成的改动转成一个提案，审阅通过才进主干 */
+  save(m: OmOnto): false | { manual: number; ai: number; branch?: string } {
+    const b = branchOf(m);
+    if (!b) {
+      if (!m.work) return false; const cs = diff(m.main, m.work); if (cs.some(c => check(m.work!, c).err.length)) return false;
+      const ai = new Set(m.ai || []); const mine = cs.filter(c => !ai.has(c.key)); const theirs = cs.filter(c => ai.has(c.key));
+      if (mine.length) { m.main = apply(m.main, mine); m.ver = (m.ver || 1) + 1; m.hist.unshift({ at: now(), who: ME, text: `保存 ${mine.length} 处改动到主干，主干升到 v${m.ver}：${mine.slice(0, 3).map(c => c.op + '「' + c.name + '」').join('、')}${mine.length > 3 ? ' 等' : ''}`, branch: 'main' }); }
+      m.work = undefined; m.ai = [];
+      if (!theirs.length) return { manual: mine.length, ai: 0 };
+      const nb = ops.branch(m, 'AI 建议 · ' + now().slice(6), true); nb.snap = apply(nb.base, theirs); nb.work = clone(nb.snap);
+      ops.propose(m, 'AI 建议：' + theirs.map(c => c.name).join('、'), 'AI 生成的改动，从主干的保存里转出来，审阅通过后才进主干。', ['卢悦阳', ME]);
+      m.cur = 'main'; return { manual: mine.length, ai: theirs.length, branch: nb.id };
+    }
     const cs = diff(b.snap, b.work); if (cs.some(c => check(b.work, c).err.length)) return false;
     b.snap = clone(b.work);
     m.hist.unshift({ at: now(), who: ME, text: `保存 ${cs.length} 处改动：${cs.slice(0, 3).map(c => c.op + '「' + c.name + '」').join('、')}${cs.length > 3 ? ' 等' : ''}`, branch: b.name });
-    return true;
+    return { manual: cs.length, ai: 0 };
   },
-  discard(m: OmOnto) { const b = branchOf(m); if (b) b.work = clone(b.snap); },
+  discard(m: OmOnto) { const b = branchOf(m); if (b) b.work = clone(b.snap); else { m.work = undefined; m.ai = []; } },
   propose(m: OmOnto, title: string, desc: string, reviewers: string[]) {
     const b = branchOf(m); if (!b) return;
     b.prop = { title: title.trim() || b.name, desc, by: b.ai ? 'AI 起草' : ME, at: now(), reviewers, verdict: {}, notes: [], resolve: {} }; b.state = 'review';

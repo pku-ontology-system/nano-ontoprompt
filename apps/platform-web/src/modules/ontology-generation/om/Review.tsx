@@ -6,43 +6,50 @@ import { Button, Modal } from '../../../ui';
 import { Icon } from './icons';
 import { Pill } from '../bits';
 import { useOm, ops } from './ops';
-import { check, conflicts, diff, KIND_CN, propName, REVIEWERS, ME, now, type Branch, type Change, type OType } from './model';
+import { check, conflicts, diff, KIND_CN, propName, REVIEWERS, ME, now, type Branch, type Change, type OType, type Snap } from './model';
+import { useApp } from '../../../context';
 import type { Go } from './Manager';
 
 /** 底部保存条：有未保存的编辑时出现 */
-export function SaveBar() {
-  const { b, edit } = useOm(); const [open, setOpen] = useState(false);
-  if (!b || b.state !== 'open') return null;
-  const cs = diff(b.snap, b.work); if (!cs.length) return null;
+export function SaveBar({ go }: { go: Go }) {
+  const app = useApp(); const { m, b, edit } = useOm(); const [open, setOpen] = useState(false);
+  if (b && b.state !== 'open') return null;
+  const base = b ? b.snap : m.main; const work = b ? b.work : m.work; if (!work) return null;
+  const cs = diff(base, work); if (!cs.length) return null;
+  const ai = b ? [] : (m.ai || []);
+  const save = () => { let r: ReturnType<typeof ops.save> = false; edit(x => { r = ops.save(x); }); setOpen(false);
+    const res = r as ReturnType<typeof ops.save>;
+    if (res && res.ai) { app.toast(`${res.manual ? res.manual + ' 处手动改动已保存到主干；' : ''}${res.ai} 处 AI 生成的改动转成了提案，审阅通过才生效`); if (res.branch) go('p:' + res.branch); }
+    else if (res) app.toast(b ? '已保存到分支' : '已保存到主干'); };
   return <div className="og-om-savebar" role="region" aria-label="未保存的改动">
-    <Icon name="CircleDot" size={15} /><span><b>{cs.length}</b> 处未保存的改动（分支「{b.name}」）</span><span className="grow" />
+    <Icon name="CircleDot" size={15} /><span><b>{cs.length}</b> 处未保存的改动（{b ? '分支「' + b.name + '」' : '主干'}）{ai.length > 0 && <>，其中 {cs.filter(c => ai.includes(c.key)).length} 处是 AI 生成的</>}</span><span className="grow" />
     <Button onClick={() => edit(x => ops.discard(x))}>放弃</Button><Button primary onClick={() => setOpen(true)}>保存</Button>
-    {open && <SaveDialog b={b} cs={cs} onClose={() => setOpen(false)} />}
+    {open && <SaveDialog base={base} work={work} cs={cs} ai={ai} onMain={!b} onSave={save} onClose={() => setOpen(false)} />}
   </div>;
 }
 
-function ChangeRow({ c, b, children }: { c: Change; b: Branch; children?: React.ReactNode }) {
-  const r = check(c.op === '删除' ? b.snap : (b.state === 'open' ? b.work : b.snap), c);
+function ChangeRow({ c, snap, ai, children }: { c: Change; snap: Snap; ai?: boolean; children?: React.ReactNode }) {
+  const r = check(snap, c);
   return <li className="og-om-chg">
-    <div className="og-om-chg-h"><Pill kind={c.op === '新建' ? 'ok' : c.op === '删除' ? 'bad' : 'info'}>{c.op}</Pill><span className="sub">{KIND_CN[c.kind]}</span><b>{c.name}</b>{(c.after as OType | undefined)?.origin === 'AI 起草' && <Pill kind="warn">AI 起草</Pill>}<span className="grow" />{children}</div>
+    <div className="og-om-chg-h"><Pill kind={c.op === '新建' ? 'ok' : c.op === '删除' ? 'bad' : 'info'}>{c.op}</Pill><span className="sub">{KIND_CN[c.kind]}</span><b>{c.name}</b>{(c.after as OType | undefined)?.origin === 'AI 起草' && <Pill kind="warn">AI 起草</Pill>}{ai && <Pill kind="warn">AI 生成 · 保存后转成提案</Pill>}<span className="grow" />{children}</div>
     {c.detail.length > 0 && <ul className="og-om-det">{c.detail.map((d, i) => <li key={i}>{d}</li>)}</ul>}
     {r.err.map((e, i) => <div key={'e' + i} className="og-om-msg err"><Icon name="CircleX" size={13} />{e}</div>)}
     {r.warn.map((w, i) => <div key={'w' + i} className="og-om-msg warn"><Icon name="TriangleAlert" size={13} />{w}</div>)}
   </li>;
 }
 
-function SaveDialog({ b, cs, onClose }: { b: Branch; cs: Change[]; onClose: () => void }) {
-  const { edit } = useOm(); const [tab, setTab] = useState<'all' | 'warn' | 'err'>('all'); const [ack, setAck] = useState(false);
-  const res = cs.map(c => ({ c, r: check(c.op === '删除' ? b.snap : b.work, c) }));
+function SaveDialog({ base, work, cs, ai, onMain, onSave, onClose }: { base: Snap; work: Snap; cs: Change[]; ai: string[]; onMain: boolean; onSave: () => void; onClose: () => void }) {
+  const [tab, setTab] = useState<'all' | 'warn' | 'err'>('all'); const [ack, setAck] = useState(false);
+  const res = cs.map(c => ({ c, r: check(c.op === '删除' ? base : work, c) }));
   const nErr = res.filter(x => x.r.err.length).length; const nWarn = res.filter(x => x.r.warn.length).length;
   const lossy = res.some(x => x.r.warn.some(w => /丢失|删除/.test(w)));
   const shown = res.filter(x => tab === 'all' || (tab === 'err' ? x.r.err.length : x.r.warn.length));
   return <Modal title="保存前检查" onClose={onClose} wide>
     <div className="og-om-ttabs" role="tablist" aria-label="改动">{([['all', `全部改动（${cs.length}）`], ['warn', `警告（${nWarn}）`], ['err', `错误（${nErr}）`]] as const).map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{n}</button>)}</div>
-    <ul className="og-om-chgs">{shown.map(({ c }) => <ChangeRow key={c.key} c={c} b={b} />)}</ul>
+    <ul className="og-om-chgs">{shown.map(({ c }) => <ChangeRow key={c.key} c={c} snap={c.op === '删除' ? base : work} ai={ai.includes(c.key)} />)}</ul>
     {nErr > 0 && <p className="og-om-msg err"><Icon name="CircleX" size={14} />有 {nErr} 处错误，改好后才能保存。</p>}
     {nErr === 0 && lossy && <label className="og-om-check og-om-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />我知道这些改动会删掉已有的数据或用户编辑</label>}
-    <div className="actions"><Button onClick={onClose}>返回继续改</Button><span className="grow" /><Button primary disabled={nErr > 0 || (lossy && !ack)} onClick={() => { edit(x => { ops.save(x); }); onClose(); }}>保存到分支</Button></div>
+    <div className="actions"><Button onClick={onClose}>返回继续改</Button><span className="grow" /><Button primary disabled={nErr > 0 || (lossy && !ack)} onClick={onSave}>{onMain ? '保存' : '保存到分支'}</Button></div>
   </Modal>;
 }
 
@@ -91,7 +98,7 @@ export function ProposalPage({ id, go }: { id: string; go: Go }) {
 
     <section className="og-om-blk"><div className="og-om-blk-h"><h3>改动</h3><em className="num">{cs.length}</em><span className="grow" />{b.state === 'review' && <span className="sub">逐项批准或驳回</span>}</div>
       <ul className="og-om-chgs">{cs.map(c => { const t = c.kind === 'types' ? c.after as OType | undefined : undefined; const needCheck = !!t && t.origin === 'AI 起草' && !t.checked;
-        return <ChangeRow key={c.key} c={c} b={b}>{b.state === 'review' && <span className="og-om-verdict">
+        return <ChangeRow key={c.key} c={c} snap={c.op === '删除' ? b.base : b.snap}>{b.state === 'review' && <span className="og-om-verdict">
           {v[c.key] === 'ok' && <Pill kind="ok">已批准</Pill>}{v[c.key] === 'no' && <Pill kind="bad">已驳回</Pill>}
           <Button disabled={needCheck || v[c.key] === 'ok' || check(b.snap, c).err.length > 0} onClick={() => upd(bb => { bb.prop!.verdict[c.key] = 'ok'; bb.prop!.notes.push({ who: ME, at: now(), text: '批准：' + c.name, key: c.key }); })}>批准</Button>
           <Button disabled={v[c.key] === 'no'} onClick={() => upd(bb => { bb.prop!.verdict[c.key] = 'no'; bb.prop!.notes.push({ who: ME, at: now(), text: '驳回：' + c.name, key: c.key }); })}>驳回</Button></span>}

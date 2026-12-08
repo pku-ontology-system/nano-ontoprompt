@@ -1,6 +1,6 @@
 /* 本体管理（对照 Palantir Foundry 的 Ontology Manager）：数据结构、从生成结果建立初始本体、比较改动、保存前检查、合并。
-   流程照 Foundry：主干受保护，改动先在分支上做；保存前检查错误和警告；发提案，逐项审阅，全部通过后合并。
-   AI 起草的类型也走同一个流程，并且每个类型要人核对主键、标题和名称后才能批准。
+   流程照 Foundry：手动改动在主干上检查后直接保存；要别人审阅的大改动可以开分支、发提案、逐项审阅后合并。
+   AI 生成的改动一律走提案：在主干上保存时自动转成提案；AI 起草的类型还要人核对主键、标题和名称后才能批准。
    还没有接后台：状态存在本模块的浏览器存储里（store.tsx 的 om 字段）。 */
 import { allSources, clock, confidence, ontoRels, typeAttrs, typeCount, typeDef, type Onto } from '../api';
 import { TYPE_GROUP, type Attr, type Table } from '../data';
@@ -42,8 +42,9 @@ export interface Proposal { title: string; desc: string; by: string; at: string;
 /** 分支：base 是开分支时的主干，snap 是已保存的内容，work 是还没保存的编辑 */
 export interface Branch { id: string; name: string; by: string; at: string; base: Snap; snap: Snap; work: Snap; state: 'open' | 'review' | 'merged' | 'closed'; ai?: boolean; prop?: Proposal }
 export interface Hist { at: string; who: string; text: string; branch: string }
-/** ver：主干版本，每合并一个提案加 1；审阅通过合并后，大家用的就是这个版本 */
-export interface OmOnto { main: Snap; branches: Branch[]; cur: string; hist: Hist[]; recent: string[]; fav: string[]; seq: number; ver?: number }
+/** ver：主干版本，每次保存到主干或合并提案加 1，大家用的就是这个版本。
+    work：在主干上还没保存的编辑；ai：其中由 AI 生成的改动（保存时转成提案，审阅通过才进主干） */
+export interface OmOnto { main: Snap; branches: Branch[]; cur: string; hist: Hist[]; recent: string[]; fav: string[]; seq: number; ver?: number; work?: Snap; ai?: string[] }
 
 export const ME = '张捷';
 export const REVIEWERS = ['卢悦阳', '徐老师', '李佳鑫', '许惠琳'];
@@ -114,7 +115,7 @@ export function fresh(o: Onto): OmOnto {
 // ---------- 查询 ----------
 export const branchOf = (m: OmOnto) => m.branches.find(b => b.id === m.cur && (b.state === 'open' || b.state === 'review'));
 /** 当前看到的内容：在分支上看未保存的编辑，在主干上看主干 */
-export const viewSnap = (m: OmOnto) => branchOf(m)?.work || m.main;
+export const viewSnap = (m: OmOnto) => branchOf(m)?.work || m.work || m.main;
 export const res = (s: Snap, k: Kind, id: string) => (s[k] as Res[]).find(x => x.id === id);
 export const typeById = (s: Snap, id: string) => s.types.find(t => t.id === id);
 export const tName = (s: Snap, id: string) => typeById(s, id)?.name || id;
@@ -207,15 +208,19 @@ export function conflicts(m: OmOnto, b: Branch): string[] {
   const theirs = new Set(diff(b.base, m.main).map(c => c.key));
   return mine.filter(k => theirs.has(k));
 }
-export function merge(m: OmOnto, b: Branch): Snap {
-  const out = clone(m.main); const cf = new Set(conflicts(m, b));
-  for (const c of diff(b.base, b.snap)) {
-    if (cf.has(c.key) && b.prop?.resolve[c.key] === 'main') continue;
+/** 把一组改动套到 base 上 */
+export function apply(base: Snap, cs: Change[]): Snap {
+  const out = clone(base);
+  for (const c of cs) {
     const arr = out[c.kind] as Res[]; const i = arr.findIndex(x => x.id === c.id);
     if (c.op === '删除') { if (i >= 0) arr.splice(i, 1); }
     else if (i >= 0) arr[i] = clone(c.after!); else arr.push(clone(c.after!));
   }
   return out;
+}
+export function merge(m: OmOnto, b: Branch): Snap {
+  const cf = new Set(conflicts(m, b));
+  return apply(m.main, diff(b.base, b.snap).filter(c => !(cf.has(c.key) && b.prop?.resolve[c.key] === 'main')));
 }
 
 /** 新的编号，在主干和所有分支里都不重复 */

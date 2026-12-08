@@ -18,8 +18,9 @@ type Props = { id: string; go: Go; wsPages: string[]; onNew: (k: NewKind) => voi
 /** 在当前分支上改这个类型 */
 function useTypeEdit(id: string) {
   const { b, edit } = useOm();
-  const can = !!b && b.state === 'open';
-  const change = (fn: (t: OType, s: Snap) => void) => edit(x => { ops.work(x, s => { const t = s.types.find(y => y.id === id); if (t) fn(t, s); }); });
+  const can = !b || b.state === 'open';
+  /** ai：这次改动是 AI 生成的，在主干上保存时会转成提案 */
+  const change = (fn: (t: OType, s: Snap) => void, ai = false) => edit(x => { ops.work(x, s => { const t = s.types.find(y => y.id === id); if (t) fn(t, s); }, ai ? ['types:' + id] : []); });
   return { can, change };
 }
 
@@ -37,7 +38,7 @@ export function TypePage({ id, go, wsPages, onNew, needBranch }: Props) {
       <div className="grow"><h2>{t.name} <button type="button" className={'og-om-star' + (fav ? ' on' : '')} aria-label={fav ? '取消收藏' : '收藏'} aria-pressed={fav} onClick={() => edit(x => { x.fav = fav ? x.fav.filter(f => f !== id) : [...x.fav, id]; })}><Icon name="Star" size={16} /></button></h2>
         <div className="sub">对象类型 · {fmt(count(o, id))} 个对象{g && <> · <span className="og-om-gchip"><i style={{ background: g.color }} />{g.name}</span></>}</div></div>
       <Button onClick={() => needBranch(() => setEditInfo(true))}>编辑基本信息</Button>
-      <Button onClick={() => needBranch(() => { edit(x => { const bb = x.branches.find(y => y.id === x.cur); if (!bb) return; bb.work.types = bb.work.types.filter(y => y.id !== id); bb.work.groups.forEach(g => { g.types = g.types.filter(y => y !== id); }); }); go('types'); })}>删除</Button>
+      <Button onClick={() => needBranch(() => { edit(x => { ops.work(x, w => { w.types = w.types.filter(y => y.id !== id); w.groups.forEach(g => { g.types = g.types.filter(y => y !== id); }); }); }); go('types'); })}>删除</Button>
       <Button onClick={() => app.query({ tab: '本体总览', view: 'type', om: '' })}>在本体总览中打开</Button>
     </div>
     <div className="og-om-ttabs" role="tablist" aria-label="对象类型">
@@ -110,7 +111,7 @@ function PropEditor({ t, needBranch }: { t: OType; needBranch: (f: () => void) =
   return <div className="og-om-pe">
     <div className="og-om-pe-main">
       <div className="og-om-pe-bar"><b>属性</b><em className="num">{t.props.length}</em>{tb && <span className="sub">{mapped} / {tb.cols.length} 列已映射</span>}<span className="grow" />
-        <Button onClick={() => needBranch(() => addProp())} disabled={!can && false}>新建属性</Button>{tb && <Button onClick={() => needBranch(automap)} disabled={mapped === tb.cols.length}>全部自动映射</Button>}<Button onClick={() => needBranch(() => change(tt => { tt.props = aiProps(tt, tb); }))}><Icon name="Sparkles" size={14} />AI 补全名称、单位、格式</Button></div>
+        <Button onClick={() => needBranch(() => addProp())} disabled={!can && false}>新建属性</Button>{tb && <Button onClick={() => needBranch(automap)} disabled={mapped === tb.cols.length}>全部自动映射</Button>}<Button onClick={() => needBranch(() => change(tt => { tt.props = aiProps(tt, tb); }, true))}><Icon name="Sparkles" size={14} />AI 补全名称、单位、格式</Button></div>
       <p className="sub og-om-tip">「全部自动映射」按规则把没映射的列变成属性；「AI 补全」让大模型补中文名、描述、单位和数字格式，补过的属性标为「大模型补全」，可以再改。</p>
       <table className="og-om-table og-om-ptable"><thead><tr><th>属性</th><th>状态</th><th>可见性</th><th>基础类型</th><th>对应列</th></tr></thead>
         <tbody>{t.props.map(p => <tr key={p.id} className={sel?.id === p.id ? 'sel' : ''} onClick={() => pick(p.id)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') pick(p.id); }}>
@@ -121,7 +122,7 @@ function PropEditor({ t, needBranch }: { t: OType; needBranch: (f: () => void) =
     </div>
     {sel && <aside className="og-om-pe-side" aria-label="属性配置">
       <div className="og-om-pe-bar"><BaseIcon b={sel.base} /><b>{sel.name}</b><span className="grow" /><Button onClick={() => needBranch(() => change(tt => { if (tt.pk === sel.id) return; tt.props = tt.props.filter(p => p.id !== sel.id); if (tt.title === sel.id) tt.title = tt.pk; }))} disabled={t.pk === sel.id}>删除</Button></div>
-      {!can && <p className="sub og-om-tip">在分支上才能修改。</p>}
+      {!can && <p className="sub og-om-tip">提案审阅中，不能修改。</p>}
       <fieldset disabled={!can} className="og-om-form">
         <label>名称<input value={sel.name} onChange={e => setP(p => { p.name = e.target.value; })} /></label>
         <label>API 名<input value={sel.api} onChange={e => setP(p => { p.api = e.target.value.replace(/[^A-Za-z0-9_]/g, ''); })} /></label>

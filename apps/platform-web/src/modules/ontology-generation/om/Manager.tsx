@@ -50,8 +50,8 @@ export default function Manager() {
   // 记住最近看过的对象类型
   useEffect(() => { if (page.startsWith('t:')) { const id = page.slice(2); if (m.recent[0] !== id && s.types.some(t => t.id === id)) edit(x => { x.recent = [id, ...x.recent.filter(r => r !== id)].slice(0, 6); }); } }, [page]);
 
-  /** 主干受保护：要改先开分支 */
-  const needBranch = (then: () => void) => { if (b && b.state === 'open') then(); else setAskBranch(() => then); };
+  /** 照 Foundry 默认：主干上可以直接改、检查后保存；分支是可选的。只有提案审阅中的分支不能改 */
+  const needBranch = (then: () => void) => { if (b && b.state === 'review') { app.toast('这个分支的提案正在审阅，不能编辑。可以切回主干，或在提案里退回修改。'); return; } then(); };
   const startNew = (k: NewKind) => { if (k === 'ai') { setNewKind('ai'); return; } needBranch(() => setNewKind(k)); };
 
   const counts: Record<string, number> = { types: s.types.length, props: s.types.reduce((a, t) => a + t.props.length, 0), shared: s.shared.length, links: s.links.length, actions: s.actions.length, groups: s.groups.length, ifaces: s.ifaces.length, vtypes: s.vtypes.length };
@@ -89,7 +89,7 @@ export default function Manager() {
           {body}
         </div>
       </div>
-      <SaveBar />
+      <SaveBar go={go} />
     </section>
     {askBranch && <BranchDialog onClose={() => setAskBranch(null)} onDone={name => { edit(x => { ops.branch(x, name); }); const then = askBranch; setAskBranch(null); setTimeout(then, 0); }} />}
     {newKind && <NewDialog kind={newKind} onClose={() => setNewKind(null)} go={go} />}
@@ -99,7 +99,7 @@ export default function Manager() {
 /** B 分支提示条 */
 function BranchBanner({ go, onBranch }: { go: Go; onBranch: () => void }) {
   const { m, b } = useOm();
-  if (!b) return <div className="og-om-banner main"><Icon name="ShieldCheck" size={15} /><span>你在<b>主干（Main）v{m.ver || 1}</b>上，这是审阅通过、大家在用的版本。主干受保护：要修改本体，先新建分支，改完发提案，审阅通过后合并。</span><Button onClick={onBranch}>新建分支</Button></div>;
+  if (!b) return <div className="og-om-banner main"><Icon name="ShieldCheck" size={15} /><span>你在<b>主干（Main）v{m.ver || 1}</b>上，这是大家在用的版本。手动的改动检查后直接保存；<b>AI 生成的改动保存时会转成提案</b>，审阅通过才生效。要多人审阅的大改动，可以新建分支。</span><Button onClick={onBranch}>新建分支</Button></div>;
   const saved = diff(b.base, b.snap).length;
   if (b.state === 'review') return <div className="og-om-banner review"><Icon name="GitPullRequest" size={15} /><span>分支「{b.name}」的提案正在审阅，审阅期间不能编辑。</span><Button onClick={() => go('p:' + b.id)}>去审阅</Button></div>;
   return <div className="og-om-banner"><Icon name="GitBranch" size={15} /><span>你在分支<b>「{b.name}」</b>上{b.ai ? '（AI 起草）' : ''}，已保存 {saved} 处改动。主干在合并前不受影响。</span>

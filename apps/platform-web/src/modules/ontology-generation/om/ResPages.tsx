@@ -9,7 +9,7 @@ import type { Go } from './Manager';
 import { StatusPill } from './Manager';
 
 type NB = (f: () => void) => void;
-function useWork() { const { b, edit } = useOm(); return { can: !!b && b.state === 'open', work: (fn: (s: Snap) => void) => edit(x => { ops.work(x, fn); }) }; }
+function useWork() { const { b, edit } = useOm(); return { can: !b || b.state === 'open', work: (fn: (s: Snap) => void) => edit(x => { ops.work(x, fn); }) }; }
 
 export function LinkPage({ id, go, needBranch }: { id: string; go: Go; needBranch: NB }) {
   const { s } = useOm(); const { can, work } = useWork(); const l = s.links.find(x => x.id === id);
@@ -27,7 +27,7 @@ export function LinkPage({ id, go, needBranch }: { id: string; go: Go; needBranc
       <div className="og-om-lside"><span className="og-om-ticon" style={{ background: B?.color }}><Icon name={B?.icon || 'Box'} size={16} /></span><b>{B?.name}</b><small>主键：{propName(B, B?.pk || '')}</small></div>
     </div>
     <fieldset disabled={!can} className="og-om-form og-om-narrow">
-      {!can && <p className="sub">在分支上才能修改。</p>}
+      {!can && <p className="sub">提案审阅中，不能修改。</p>}
       <div className="og-om-two"><label>{A?.name} → {B?.name} 的名称<input value={l.aName} onChange={e => set(x => { x.aName = e.target.value; })} /></label><label>{B?.name} → {A?.name} 的名称<input value={l.bName} onChange={e => set(x => { x.bName = e.target.value; })} /></label></div>
       <div className="og-om-two"><label>基数<select value={l.card} onChange={e => set(x => { x.card = e.target.value as Card; })}>{['多对一', '一对一', '多对多'].map(c => <option key={c}>{c}</option>)}</select></label>
         <label>状态<select value={l.status} onChange={e => set(x => { x.status = e.target.value as Status; })}>{['试验', '启用', '弃用'].map(c => <option key={c}>{c}</option>)}</select></label></div>
@@ -51,7 +51,7 @@ export function ActionPage({ id, go, needBranch }: { id: string; go: Go; needBra
       <div><h4>规则（改哪些对象）</h4>{a.rules.map((r, i) => <div key={i} className="og-om-fnode out"><Icon name={r.op === '新建' ? 'Plus' : r.op === '删除' ? 'Trash2' : 'Pencil'} size={13} />{r.op}「{tName(s, r.type)}」</div>)}</div>
     </div>
     <fieldset disabled={!can} className="og-om-form og-om-narrow">
-      {!can && <p className="sub">在分支上才能修改。</p>}
+      {!can && <p className="sub">提案审阅中，不能修改。</p>}
       <label>名称<input value={a.name} onChange={e => set(x => { x.name = e.target.value; })} /></label>
       <label>描述<textarea rows={2} value={a.desc} onChange={e => set(x => { x.desc = e.target.value; })} /></label>
       <div className="og-om-two"><label>谁能执行<input value={a.who} onChange={e => set(x => { x.who = e.target.value; })} /></label><label>状态<select value={a.status} onChange={e => set(x => { x.status = e.target.value as Status; })}>{['试验', '启用', '弃用'].map(c => <option key={c}>{c}</option>)}</select></label></div>
