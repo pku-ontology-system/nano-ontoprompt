@@ -2,8 +2,8 @@
    流程照 Foundry：手动改动在主干上检查后直接保存；要别人审阅的大改动可以开分支、发提案、逐项审阅后合并。
    AI 生成的改动一律走提案：在主干上保存时自动转成提案；AI 起草的类型还要人核对主键、标题和名称后才能批准。
    还没有接后台：状态存在本模块的浏览器存储里（store.tsx 的 om 字段）。 */
-import { allSources, clock, confidence, ontoRels, typeAttrs, typeCount, typeDef, type Onto } from '../api';
-import { TYPE_GROUP, type Attr, type Table } from '../data';
+import { allSources, clock, confidence, ontoRels, relKey, typeAttrs, typeCount, typeDef, type Onto } from '../api';
+import { RELS, TYPES, TYPE_GROUP, type Attr, type Rel, type Table, type TypeDef } from '../data';
 
 export type Base = '文本' | '整数' | '小数' | '布尔' | '日期' | '日期时间' | '枚举' | '时间序列' | '时长';
 export const BASES: Base[] = ['文本', '整数', '小数', '布尔', '日期', '日期时间', '枚举', '时间序列', '时长'];
@@ -165,6 +165,28 @@ export function diff(from: Snap, to: Snap): Change[] {
   return out;
 }
 
+/** 一个资源引用了哪些别的资源 */
+function refsOf(c: Change): string[] {
+  const r = c.after as Res | undefined; if (!r) return [];
+  if (c.kind === 'actions') return (r as OAction).rules.map(x => x.type);
+  if (c.kind === 'links') { const l = r as OLink; return [l.a, l.b, ...(l.via ? [l.via] : [])]; }
+  if (c.kind === 'groups') return (r as OGroup).types;
+  if (c.kind === 'ifaces') return (r as OIface).impl;
+  if (c.kind === 'types') { const t = r as OType; return [...(t.group ? [t.group] : []), ...t.props.flatMap(p => [p.shared, p.vt].filter((x): x is string => !!x))]; }
+  return [];
+}
+/** 在主干上保存时，哪些改动要转成提案：AI 生成的，加上用到 AI 新建资源的改动。
+   比如向导里用 AI 填的新类型和顺带生成的“新建”动作：动作单独进主干会指向一个还不存在的类型 */
+export function aiClosure(cs: Change[], ai: Iterable<string>): Set<string> {
+  const out = new Set([...ai].filter(k => cs.some(c => c.key === k)));
+  for (let grew = true; grew;) {
+    grew = false;
+    const born = new Set(cs.filter(c => out.has(c.key) && c.op === '新建').map(c => c.id));
+    cs.forEach(c => { if (!out.has(c.key) && refsOf(c).some(id => born.has(id))) { out.add(c.key); grew = true; } });
+  }
+  return out;
+}
+
 /** 保存前检查：错误挡住保存，警告不挡 */
 export function check(s: Snap, c: Change): { err: string[]; warn: string[] } {
   const err: string[] = []; const warn: string[] = [];
@@ -179,6 +201,8 @@ export function check(s: Snap, c: Change): { err: string[]; warn: string[] } {
     if (b && b.pk !== t.pk) warn.push('主键变了：已有的用户编辑是按主键记的，会对不上');
     b?.props.filter(p => !t.props.some(q => q.id === p.id)).forEach(p => warn.push(`删除属性「${p.name}」：已有的值和用户编辑会丢失`));
     if (!t.ds) warn.push('没有数据集：所有属性只能由用户或动作填写');
+    const twin = s.types.find(x => x.id !== t.id && x.name === t.name); if (twin) warn.push(`名称和已有的「${twin.name}」一样，页面上分不清`);
+    const sameDs = t.ds && s.types.find(x => x.id !== t.id && x.ds === t.ds); if (sameDs && c.op === '新建') warn.push(`数据集 ${t.ds} 已经用于「${sameDs.name}」：两类会是同一批对象，通常应该改「${sameDs.name}」`);
     if (t.props.some(p => p.base === '时间序列' && !p.col)) warn.push('时间序列属性还没有对应的数据列');
   }
   if (c.kind === 'types' && c.op === '删除') {
@@ -225,7 +249,7 @@ export function merge(m: OmOnto, b: Branch): Snap {
 
 /** 新的编号，在主干和所有分支里都不重复 */
 export function newId(m: OmOnto, kind: Kind, prefix: string) {
-  const used = new Set([m.main, ...m.branches.flatMap(b => [b.snap, b.work, b.base])].flatMap(s => (s[kind] as Res[]).map(x => x.id)));
+  const used = new Set([m.main, ...(m.work ? [m.work] : []), ...m.branches.flatMap(b => [b.snap, b.work, b.base])].flatMap(s => (s[kind] as Res[]).map(x => x.id)));
   let n = 1; while (used.has(prefix + n)) n++; return prefix + n;
 }
 export const now = () => { const d = new Date(); return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + clock(); };
@@ -246,6 +270,9 @@ export function aiProps(t: OType, tb?: Table): OProp[] {
     return q; });
 }
 /** 新建对象类型时 AI 一键填：名称、描述、主键、标题、属性 */
+/** 表名起 API 名：dwd_equipment → Equipment，mes.inspection → Inspection */
+export const apiOfTable = (name: string) => name.replace(/^\w+\./, '').replace(/^(dwd|ods|dim|dws|ads|fact|ts)_/i, '').split(/[_\W]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('');
+
 export function aiType(tb: Table): { name: string; desc: string; props: OProp[]; pk: string; title: string } {
   const name = tb.cn.replace(/(台账|表|清单|（.*）)$/, '');
   const props = tb.cols.map((c, i): OProp => ({ id: 'p' + (i + 1), name: c[2].replace(/（.*$/, '') || c[0], api: camel(c[0]), base: c[4] === 'code' ? '枚举' : /int/.test(c[1]) ? '整数' : /float|double|numeric/.test(c[1]) ? '小数' : /timestamp/.test(c[1]) ? '日期时间' : /date/.test(c[1]) ? '日期' : '文本',
@@ -281,4 +308,31 @@ export function showNum(p: OProp, v: string) {
   const n = Number(String(v).replace(/[^\d.-]/g, '')); if (!/\d/.test(v) || isNaN(n) || (p.base !== '小数' && p.base !== '整数')) return v + (p.unit ? ' ' + p.unit : '');
   const s = n.toLocaleString('en-US', { minimumFractionDigits: p.dec ?? 0, maximumFractionDigits: p.dec ?? 2, useGrouping: p.grp ?? true });
   return s + (p.unit ? ' ' + p.unit : '');
+}
+
+// ---------- 写回本体 ----------
+const DTYPE_OF: Partial<Record<Base, string>> = { '整数': '数值', '小数': '数值' };
+/** 主干变了以后写回本体：本体总览、演示搭建读的是本体，不是本体管理。
+   写回类型（名称、属性）、关系（新建的加进来，删掉的记下来），本体版本加 1，变化流记一条。返回有没有写 */
+export function syncOnto(o: Onto, s: Snap, text: string): boolean {
+  const before = JSON.stringify([o.types, o.custom, o.customRels, o.dropped || []]);
+  o.types = s.types.map(t => t.id);
+  s.types.forEach(t => {
+    const orig = TYPES[t.id]; const extra = new Set((o.extra[t.id] || []).map(a => a[0]));
+    const attrs = t.props.filter(p => !extra.has(p.name)).map((p): Attr => {
+      const a = orig?.attrs.find(x => !!p.col && x[2] === p.col) || orig?.attrs.find(x => x[0] === p.name);
+      return [p.name, a?.[1] || DTYPE_OF[p.base] || p.base, p.col || a?.[2] || '用户填写', p.sample || a?.[3] || '', a?.[4] || p.method || '手动'];
+    });
+    const def: TypeDef = { name: t.name, color: t.color || orig?.color || '#8C9BAB', n: orig?.n ?? o.custom[t.id]?.n ?? findTable(t.ds)?.rows ?? 0, attrs };
+    if (orig && same(def, orig)) delete o.custom[t.id]; else o.custom[t.id] = def;
+  });
+  const keep = new Set(s.links.map(l => l.a + '>' + l.b + ':' + l.aName));
+  const known = RELS.concat(o.customRels); const knownKeys = new Set(known.map(relKey));
+  s.links.forEach(l => { const r: Rel = [l.a, l.b, l.aName, l.method || '手动', 0, l.desc || '本体管理中新建']; if (!knownKeys.has(relKey(r))) o.customRels.push(r); });
+  o.dropped = known.filter(r => o.types.includes(r[0]) && o.types.includes(r[1]) && !keep.has(relKey(r))).map(relKey);
+  if (JSON.stringify([o.types, o.custom, o.customRels, o.dropped]) === before) return false;
+  o.ver++; o.updated = clock();
+  o.versions.unshift({ ver: o.ver, at: now(), text: '本体管理：' + text });
+  o.feed.unshift([clock(), '本体管理：' + text, 'schema']);
+  return true;
 }

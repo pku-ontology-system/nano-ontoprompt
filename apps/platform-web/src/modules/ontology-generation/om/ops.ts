@@ -1,15 +1,21 @@
 /* 本体管理的读写：useOm() 取当前本体的管理状态，edit() 修改并保存。
-   修改规则：主干受保护，只能通过合并提案改；编辑都写在当前分支的 work 里，保存后进入 snap。 */
+   修改规则：在主干上，手动改动检查后直接进主干，AI 生成的改动（以及用到它们的改动）转成提案；
+   在分支上，编辑写在分支的 work 里，保存后进入 snap，发提案、审阅后合并。主干每变一次，都写回本体，本体总览跟着变。 */
 import { useCallback, useMemo } from 'react';
 import { useOg } from '../store';
-import { apply, branchOf, clone, conflicts, diff, check, fresh, merge, now, viewSnap, ME, type Branch, type OmOnto, type Snap } from './model';
+import { aiClosure, apply, branchOf, clone, conflicts, diff, check, fresh, merge, now, syncOnto, viewSnap, ME, type Branch, type OmOnto, type Snap } from './model';
 
 export function useOm() {
   const { state, mutate, onto } = useOg();
   const o = onto();
   const stored = state.om?.[o.id];
   const m = useMemo(() => stored || fresh(o), [stored, o]);
-  const edit = useCallback((fn: (m: OmOnto) => void) => mutate(d => { d.om ||= {}; const target = d.om[o.id] ||= fresh(d.ontos.find(x => x.id === o.id)!); fn(target); }), [mutate, o.id]);
+  const edit = useCallback((fn: (m: OmOnto) => void) => mutate(d => {
+    d.om ||= {}; const onto = d.ontos.find(x => x.id === o.id)!; const target = d.om[o.id] ||= fresh(onto);
+    const ver = target.ver || 1; fn(target);
+    // 主干变了（保存到主干、合并提案）：写回本体
+    if ((target.ver || 1) !== ver && onto) syncOnto(onto, target.main, target.hist.find(h => /^(保存|合并)/.test(h.text))?.text.replace(/，?主干升到 v\d+/, '') || '主干有改动');
+  }), [mutate, o.id]);
   const b = branchOf(m);
   return { o, m, b, s: viewSnap(m), edit, ws: state.ws };
 }
@@ -33,7 +39,7 @@ export const ops = {
     const b = branchOf(m);
     if (!b) {
       if (!m.work) return false; const cs = diff(m.main, m.work); if (cs.some(c => check(m.work!, c).err.length)) return false;
-      const ai = new Set(m.ai || []); const mine = cs.filter(c => !ai.has(c.key)); const theirs = cs.filter(c => ai.has(c.key));
+      const ai = aiClosure(cs, m.ai || []); const mine = cs.filter(c => !ai.has(c.key)); const theirs = cs.filter(c => ai.has(c.key));
       if (mine.length) { m.main = apply(m.main, mine); m.ver = (m.ver || 1) + 1; m.hist.unshift({ at: now(), who: ME, text: `保存 ${mine.length} 处改动到主干，主干升到 v${m.ver}：${mine.slice(0, 3).map(c => c.op + '「' + c.name + '」').join('、')}${mine.length > 3 ? ' 等' : ''}`, branch: 'main' }); }
       m.work = undefined; m.ai = [];
       if (!theirs.length) return { manual: mine.length, ai: 0 };

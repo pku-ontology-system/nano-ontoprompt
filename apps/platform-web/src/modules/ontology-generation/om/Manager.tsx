@@ -67,7 +67,7 @@ export default function Manager() {
   else body = <Discover go={go} wsPages={wsPages} />;
 
   return <div className="og-page og-om-page">
-    <PageHead icon="Box" title="本体管理" desc={`${o.name} · 建对象类型、属性、链接、动作；在分支上改，审阅后合并`} />
+    <PageHead icon="Box" title="本体管理" desc={`${o.name} · 建对象类型、属性、链接、动作；手动改动直接保存，AI 生成的改动审阅后合并`} />
     <section className="og-card og-om">
       <div className="og-om-top">
         <div className="og-om-onto"><Icon name="Boxes" size={16} /><b>{o.name}</b></div>
