@@ -8,7 +8,7 @@ import { useApp } from '../../../context';
 import { Button, Modal } from '../../../ui';
 import { Icon } from './icons';
 import { useOm, ops } from './ops';
-import { aiActions, aiLinks, aiType, allTables, BASES, camel, clone, COLORS, ICONS, newId, now, tName, type Base, type Card, type LinkKind, type OProp, type OType, type RuleOp, type Snap } from './model';
+import { aiActions, aiLinks, aiType, allTables, apiOfTable, BASES, camel, clone, COLORS, ICONS, newId, now, tName, type Base, type Card, type LinkKind, type OProp, type OType, type RuleOp, type Snap } from './model';
 import { SimpleForm } from './ResPages';
 import type { Go } from './Manager';
 import type { Table } from '../data';
@@ -54,7 +54,7 @@ function TypeWizard({ onClose, go }: { onClose: () => void; go: Go }) {
   const [name, setName] = useState(''); const [plural, setPlural] = useState(''); const [desc, setDesc] = useState(''); const [group, setGroup] = useState(''); const [icon, setIcon] = useState('Box');
   const [props, setProps] = useState<OProp[]>([]); const [pk, setPk] = useState(''); const [title, setTitle] = useState('');
   const [acts, setActs] = useState<RuleOp[]>(['修改']); const [who, setWho] = useState('本体编辑者');
-  const tb = tables.find(x => x.t.name === ds)?.t;
+  const tb = tables.find(x => x.t.name === ds)?.t; const usedBy = tb ? s.types.find(t => t.ds === tb.name) : undefined;
   // 选了数据集：元数据自动填，每一列自动变成属性（Foundry 也是这样，人只需要选主键和标题）
   const pickDs = (n: string) => { setDs(n); const t = tables.find(x => x.t.name === n)?.t; if (!t) return; const nm = t.cn.replace(/(台账|表|清单)$/, '');
     setName(nm); setPlural(nm); setDesc(t.cn + '（' + t.name + '）'); const ps = propsFromTable(t); setProps(ps); setPk(guessPk(ps, t)?.id || ''); setTitle(guessTitle(ps)?.id || ''); };
@@ -62,13 +62,14 @@ function TypeWizard({ onClose, go }: { onClose: () => void; go: Go }) {
   // AI 一键填写：名称、描述、主键、标题、每个属性的中文名和类型。人可以接着改
   const [aiBusy, setAiBusy] = useState(false); const [usedAi, setUsedAi] = useState(false);
   const aiFill = () => { if (!tb) return; setAiBusy(true); setUsedAi(true); setTimeout(() => { const r = aiType(tb); setName(r.name); setPlural(r.name); setDesc(r.desc); setProps(r.props); setPk(r.pk); setTitle(r.title); setAiBusy(false); }, 500); };
-  const AiBtn = () => tb ? <div className="og-om-aibar"><Icon name="Sparkles" size={14} /><span>可以自己填，也可以让 AI 按表名和列注释一键填好，再改。</span><Button onClick={aiFill} disabled={aiBusy}>{aiBusy ? 'AI 填写中…' : 'AI 一键填写'}</Button></div> : null;
+  const Twin = () => usedBy ? <p className="og-om-msg warn"><Icon name="TriangleAlert" size={13} />{tb!.name} 已经用于「{usedBy.name}」。再建一个类型会是同一批对象；要加属性或改名，直接去改「{usedBy.name}」。</p> : null;
+  const AiBtn = () => tb ? <><Twin /><div className="og-om-aibar"><Icon name="Sparkles" size={14} /><span>可以自己填，也可以让 AI 按表名和列注释一键填好，再改。</span><Button onClick={aiFill} disabled={aiBusy}>{aiBusy ? 'AI 填写中…' : 'AI 一键填写'}</Button></div></> : null;
   const steps = ['数据源', '元数据', '属性', '动作', '保存位置'];
   const ok = [!useDs || !!ds, !!name.trim(), !!pk && !!title && props.every(p => p.name.trim()), true, true][step];
   const done = () => {
     let id = '';
     edit(x => { id = newId(x, 'types', 't'); ops.work(x, ss => {
-      const t: OType = { id, name: name.trim(), plural: plural.trim() || name.trim(), api: camel(name) || 'NewType', desc, aliases: [], group: group || null, icon, color: COLORS[ss.types.length % COLORS.length], status: '试验', vis: '普通', ds: useDs ? ds : null, pk, title, props, edits: acts.length > 0, origin: '手动' };
+      const t: OType = { id, name: name.trim(), plural: plural.trim() || name.trim(), api: (tb && apiOfTable(tb.name)) || camel(name) || 'Type' + id.toUpperCase(), desc, aliases: [], group: group || null, icon, color: COLORS[ss.types.length % COLORS.length], status: '试验', vis: '普通', ds: useDs ? ds : null, pk, title, props, edits: acts.length > 0, origin: '手动' };
       t.api = /^[A-Za-z]/.test(t.api) ? t.api.replace(/^\w/, c => c.toUpperCase()) : 'Type' + id; if (ss.types.some(y => y.api === t.api)) t.api += id.toUpperCase();
       ss.types.push(t); if (group) ss.groups.find(g => g.id === group)?.types.push(id);
       acts.forEach(op => { const aid = newId(x, 'actions', 'a'); ss.actions.push({ id: aid, name: op + t.name, api: (op === '新建' ? 'create' : op === '修改' ? 'edit' : 'delete') + t.api, desc: '向导生成的标准动作', rules: [{ op, type: id }], params: op === '新建' ? props.map(p => ({ name: p.name, base: p.base })) : [{ name: t.name, base: '文本' }], who, status: '试验' }); });
@@ -83,6 +84,7 @@ function TypeWizard({ onClose, go }: { onClose: () => void; go: Go }) {
       </div>
       {useDs && <div className="og-om-tables" role="listbox" aria-label="选数据表">{tables.map(x => { const usedBy = s.types.find(t => t.ds === x.t.name); return <button key={x.src + x.t.name} type="button" role="option" aria-selected={ds === x.t.name} className={ds === x.t.name ? 'on' : ''} onClick={() => pickDs(x.t.name)}>
         <Icon name="Table2" size={14} /><code>{x.t.name}</code><span>{x.t.cn}</span><span className="grow" /><small>{x.src} · {x.t.cols.length} 列{usedBy ? ' · 已用于「' + usedBy.name + '」' : ''}</small></button>; })}</div>}
+      {useDs && <Twin />}
     </div>}
     {step === 1 && <div className="og-om-form">
       <AiBtn />

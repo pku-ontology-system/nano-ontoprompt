@@ -20,6 +20,8 @@ export interface Onto {
   delta: Record<string, number>;
   /** 生成时临时建的类型和关系（把时序表按普通表处理时会出现） */
   custom: Record<string, TypeDef>; customRels: Rel[];
+  /** 本体管理里删掉的关系（按关系键），总览不再显示 */
+  dropped?: string[];
   /** 数据源结构变化：dwd_maintenance.remark */
   drift: DriftState | null;
   /** 推断关系的确认结果，按关系键。存在本体上，所以各企业看到的一致 */
@@ -55,11 +57,12 @@ export function allSources(extra: ExtraSource[]): Source[] {
 }
 
 // ---------- 结构（GET /ontologies/{id}/schema） ----------
-export const typeDef = (o: Onto, k: string): TypeDef => TYPES[k] || o.custom[k] || { name: k, color: '#8C9BAB', n: 0, attrs: [] };
+/** 类型定义：本体管理改过的（存在 custom 里）优先，其次是生成时的定义 */
+export const typeDef = (o: Onto, k: string): TypeDef => o.custom[k] || TYPES[k] || { name: k, color: '#8C9BAB', n: 0, attrs: [] };
 export const typeName = (o: Onto, k: string) => typeDef(o, k).name;
 export const typeAttrs = (o: Onto, k: string): Attr[] => typeDef(o, k).attrs.concat(o.extra[k] || []);
 /** 全部关系，包括被驳回的（待确认关系模块要列出它们） */
-export const allRels = (o: Onto): Rel[] => RELS.filter(r => o.types.includes(r[0]) && o.types.includes(r[1])).concat(o.customRels.filter(r => o.types.includes(r[0]) && o.types.includes(r[1])));
+export const allRels = (o: Onto): Rel[] => RELS.concat(o.customRels).filter(r => o.types.includes(r[0]) && o.types.includes(r[1]) && !o.dropped?.includes(relKey(r)));
 /** 生效的关系：去掉已驳回的推断关系。类型图、关系清单、指标卡等都用它 */
 export const ontoRels = (o: Onto): Rel[] => allRels(o).filter(r => o.links[relKey(r)] !== 'rejected');
 export const isPending = (o: Onto, r: Rel) => r[3] === '推断' && !o.links[relKey(r)];
