@@ -14,7 +14,8 @@
     "test:registry": "node tests/registry.cjs",
     "test:ci": "node tests/ci.cjs",
     "test:demo": "node tests/demo.cjs",
-    "test:ontology": "node tests/ontology.cjs"
+    "test:ontology": "node tests/ontology.cjs",
+    "test:workshop": "node tests/workshop-editor.cjs"
   },
   "dependencies": {
     "react": "19.2.6",

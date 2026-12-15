@@ -133,7 +133,9 @@ export const filterText = (t: OType | undefined, fs: Filter[] | undefined) => (f
 export function liveText(o: Onto, s: Snap, sem: SemState, v: WsVar, get: Get): string {
   const t = s.types.find(x => x.id === v.t);
   if (v.type === 'set') { const fs = filterText(t, v.filters); return `${t?.name || '未选类型'} ${setObjs(o, s, sem, v).length} 个${fs ? '（' + fs + '）' : ''}`; }
-  if (v.type === 'obj') { const x = v.value ? objById(o, s, sem, v.value) : undefined; return x ? `${s.types.find(y => y.id === x.t)?.name || x.t} · ${x.label}` : v.value || '（空）'; }
+  if (v.type === 'obj') { const x = v.value ? objById(o, s, sem, v.value) : undefined; if (x) return `${s.types.find(y => y.id === x.t)?.name || x.t} · ${x.label}`;
+    // 「当前选中」可能选的是一个类型
+    const ty = s.types.find(y => y.id === v.value); return ty ? '类型 · ' + ty.name : v.value || '（空）'; }
   return scalar(o, s, sem, v, get) || '（空）';
 }
 /** 显示条件是否满足。变量已删除时按满足处理，免得模块莫名消失 */

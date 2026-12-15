@@ -99,8 +99,8 @@ main[data-route] .og .og-ws-tools select { width: auto; max-width: 150px; min-he
 
 /* 左侧面板、右侧配置 */
 .og .og-ws-left, .og .og-ws-cfg { flex: none; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.og .og-ws-left { width: 250px; }
-.og .og-ws-cfg { width: 280px; }
+.og .og-ws-left { width: 236px; }
+.og .og-ws-cfg { width: 264px; }
 .og .og-ws-left-b, .og .og-ws-cfg-b { flex: 1; min-height: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .og .og-ws-left-b > .og-ws-lib { display: block; }
 .og .og-ws-ptabs { display: flex; border-bottom: 1px solid var(--line); flex: none; padding: 0 6px; }
@@ -206,14 +206,16 @@ main[data-route] .og .og-wc-row select, main[data-route] .og .og-wc-row input:no
 .og .og-wa-metric b { font-size: 34px; line-height: 1.1; color: var(--ink); }
 .og .og-wa-metric small { color: var(--sub); font-size: 12px; }
 .og .og-wa-metric.hot b, .og .og-wa-metric.hot small { color: var(--red); }
-.og .og-wa-props { overflow: auto; padding: 8px 12px; }
+.og .og-wa-props { overflow: auto; padding: 8px 12px; container-type: inline-size; }
 .og .og-wa-props-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .og .og-wa-props-h b { font-size: 15px; }
 .og .og-wa-props-h small { color: var(--sub); }
 .og .og-wa-props dl { margin: 0; display: flex; flex-direction: column; }
 .og .og-wa-props dl > div { display: grid; grid-template-columns: 90px 1fr; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line2); font-size: 12.5px; }
 .og .og-wa-props dt { color: var(--sub); }
-.og .og-wa-props dd { margin: 0; word-break: break-all; }
+.og .og-wa-props dd { margin: 0; overflow-wrap: anywhere; }
+/* 格子很窄时属性名和值上下排 */
+@container (max-width: 220px) { .og .og-wa-props dl > div { grid-template-columns: 1fr; gap: 0; } }
 .og .og-wa-btns { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 6px; padding: 8px; }
 .og-wa-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .og-wa-form > label, .og-wa-form > fieldset { display: flex; flex-direction: column; gap: 4px; border: 0; padding: 0; margin: 0; }
