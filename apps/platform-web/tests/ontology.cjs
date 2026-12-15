@@ -1,4 +1,4 @@
-// 本体生成与管理（t10）模块：四个页签、本体管理（分支、提案、审阅、合并、AI 起草）、本体总览五个视图、演示搭建网格大屏（34 个模块）、选中联动、推断关系确认
+// 本体生成与管理（t10）模块：五个页签（含语义层）、本体管理（分支、提案、审阅、合并、AI 起草）、本体总览五个视图、演示搭建网格大屏（34 个模块）、选中联动、推断关系确认
 let activeBrowser;
 const {chromium,expect}=require('@playwright/test');
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
