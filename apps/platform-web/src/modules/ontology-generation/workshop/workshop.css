@@ -18,8 +18,9 @@ main[data-route] .og .og-ws-ctl select { width: auto; min-height: 30px; }
 .og .og-ws-ctl .btn { min-height: 30px; padding: 4px 11px; }
 .og .og-ws-grid-ctl { display: inline-flex; align-items: center; gap: 4px; color: var(--sub); font-size: 12px; }
 
-/* 主体：编辑时左边模块库，右边网格 */
+/* 主体：编辑时三栏，左边布局、模块库、变量，中间页面和网格，右边配置 */
 .og .og-ws-body { flex: 1; min-height: 0; display: flex; gap: 10px; }
+.og .og-ws-center { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; position: relative; }
 .og .og-ws-grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 8px; }
 
 /* 格子 */
@@ -48,8 +49,7 @@ main[data-route] .og .og-ws-tools select { width: auto; max-width: 150px; min-he
 .og .og-ws-slot button { color: var(--sub); font-size: 12px; padding: 8px 12px; border-radius: 7px; }
 .og .og-ws-slot button:hover { color: var(--brand); background: #fff; }
 
-/* 模块库 */
-.og .og-ws-lib { width: 240px; flex: none; padding: 10px; overflow: auto; min-height: 0; }
+/* 模块库（在左侧面板的「模块库」页签里） */
 .og .og-ws-lib-h { display: flex; flex-direction: column; margin-bottom: 6px; }
 .og .og-ws-lib-h small { font-size: 11px; }
 .og .og-ws-lib-where { font-size: 12px; color: var(--brand); background: var(--brand-bg); border-radius: 7px; padding: 6px 8px; margin: 0 0 8px; }
@@ -78,9 +78,147 @@ main[data-route] .og .og-ws-tools select { width: auto; max-width: 150px; min-he
 @media (max-width: 1100px) {
   .og .og-ws { height: auto !important; }
   .og .og-ws-body { flex-direction: column; }
-  .og .og-ws-lib { width: 100%; max-height: 300px; }
+  .og .og-ws-left, .og .og-ws-cfg { width: 100%; max-height: 320px; }
   .og .og-ws-grid { grid-template-columns: 1fr !important; grid-template-rows: none !important; grid-auto-rows: 340px; }
   .og .og-ws-grid > * { grid-row: auto !important; grid-column: auto !important; }
   .og .og-ws-slot { display: none !important; }
   .og-ws-tpls { grid-template-columns: 1fr 1fr; }
 }
+
+/* 页面页签 */
+.og .og-ws-pages { display: flex; align-items: center; gap: 2px; flex: none; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.og .og-ws-pages button { border: 0; background: none; padding: 5px 12px; font: inherit; font-size: 13px; color: var(--sub); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; cursor: pointer; }
+.og .og-ws-pages button:hover { color: var(--ink); }
+.og .og-ws-pages button.on { color: var(--brand-d); border-bottom-color: var(--brand); font-weight: 600; }
+.og .og-ws-pages button.add { display: inline-grid; place-items: center; padding: 5px 8px; }
+
+/* 选中的模块、条件不满足的模块 */
+.og .og-ws.editing .og-ws-cell.sel { border: 2px solid var(--brand); box-shadow: 0 0 0 3px rgba(47, 108, 246, .15); }
+.og .og-ws-cell.off { opacity: .55; }
+.og .og-ws-cond { color: var(--amber); background: var(--amber-bg); padding: 0 6px; border-radius: 7px; font-size: 11px; white-space: nowrap; }
+
+/* 左侧面板、右侧配置 */
+.og .og-ws-left, .og .og-ws-cfg { flex: none; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.og .og-ws-left { width: 250px; }
+.og .og-ws-cfg { width: 280px; }
+.og .og-ws-left-b, .og .og-ws-cfg-b { flex: 1; min-height: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.og .og-ws-left-b > .og-ws-lib { display: block; }
+.og .og-ws-ptabs { display: flex; border-bottom: 1px solid var(--line); flex: none; padding: 0 6px; }
+.og .og-ws-ptabs button { flex: 1; border: 0; background: none; padding: 8px 4px 7px; font: inherit; font-size: 12.5px; color: var(--sub); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.og .og-ws-ptabs button.on { color: var(--brand-d); border-bottom-color: var(--brand); font-weight: 600; }
+.og .og-ws-ptabs i { font-style: normal; font-size: 10.5px; background: var(--line2); color: var(--sub); border-radius: 7px; padding: 0 5px; }
+.og .og-ws-cfg-h { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 9px 10px 6px; flex: none; }
+.og .og-ws-cfg-h b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og .og-ws-cfg-h small { order: 3; width: 100%; font-size: 11px; color: var(--sub); }
+.og .og-wc-f { display: flex; flex-direction: column; gap: 3px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.og .og-wc-f > span, .og .og-wc-f > legend { font-size: 11.5px; color: var(--sub); padding: 0; }
+main[data-route] .og .og-ws-cfg select, main[data-route] .og .og-ws-cfg input:not([type=checkbox]) { min-height: 28px; font-size: 12.5px; width: 100%; }
+.og .og-ws-cfg fieldset.og-wc-f > * + * { margin-top: 4px; }
+.og .og-wc-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+main[data-route] .og .og-wc-row select, main[data-route] .og .og-wc-row input:not([type=checkbox]) { flex: 1; width: auto; min-width: 0; }
+.og .og-wc-row .btn { min-height: 28px; padding: 3px 9px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.og .og-wc-checks { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.og .og-wc-checks label, .og-wc-inline { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.og .og-wc-add { display: inline-flex; align-items: center; gap: 4px; border: 1px dashed var(--line); background: #fff; color: var(--sub); border-radius: 7px; padding: 4px 8px; font: inherit; font-size: 12px; cursor: pointer; align-self: flex-start; }
+.og .og-wc-add:hover { color: var(--brand); border-color: var(--brand); }
+.og .og-wc-btns { display: flex; flex-direction: column; gap: 8px; }
+.og .og-wc-btn { border: 1px solid var(--line); border-radius: 8px; padding: 7px; display: flex; flex-direction: column; gap: 5px; background: #fafbfc; }
+.og .og-wc-ev { display: grid; grid-template-columns: 1fr 1fr auto; gap: 4px; align-items: center; }
+.og .og-wc-ev > .ic-btn { grid-column: 3; grid-row: 1; }
+.og .og-wc-ev > :first-child { grid-column: 1 / 3; }
+.og .og-ws-json-t { border: 0; background: none; color: var(--brand); font: inherit; font-size: 12px; padding: 0; text-align: left; cursor: pointer; margin-top: 4px; }
+.og .og-ws-json { margin: 0; font-family: var(--mono); font-size: 11px; background: #f7f8fa; border: 1px solid var(--line2); border-radius: 7px; padding: 8px; white-space: pre-wrap; word-break: break-all; }
+
+/* 布局树 */
+.og .og-ws-tree { display: flex; flex-direction: column; gap: 1px; }
+.og .og-ws-tree button { display: flex; align-items: center; gap: 6px; border: 0; background: none; text-align: left; padding: 5px 7px; border-radius: 7px; font: inherit; color: var(--ink2); cursor: pointer; }
+.og .og-ws-tree button:hover { background: #eef1f5; }
+.og .og-ws-tree button.on { background: var(--brand-bg); color: var(--brand-d); }
+.og .og-ws-tree button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og .og-ws-tree-p { font-weight: 600; margin-top: 6px; }
+.og .og-ws-tree-p i { font-style: normal; font-size: 11px; color: var(--mute); }
+.og .og-ws-tree-w { padding-left: 26px !important; font-size: 12.5px; }
+.og .og-ws-tree-w small { color: var(--mute); font-size: 11px; }
+.og .og-ws-tree-none { margin: 2px 0 4px 26px; font-size: 12px; color: var(--mute); }
+.og .og-ws-tree .og-wc-add { margin-top: 10px; }
+
+/* 变量 */
+.og .og-ws-vars { display: flex; flex-direction: column; gap: 6px; }
+.og .og-ws-vars > .btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 3px 10px; font-size: 12px; }
+.og .og-ws-var { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; background: #fff; }
+.og .og-ws-var-h { display: flex; align-items: center; gap: 5px; }
+.og .og-ws-var-h b { flex: 1; min-width: 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og .og-ws-var-h em { font-style: normal; font-size: 10.5px; background: var(--violet-bg); color: var(--violet); border-radius: 7px; padding: 0 5px; }
+.og .og-ws-var-h .ic-btn { width: 22px; height: 22px; }
+.og .og-ws-var-h .del:hover { color: var(--red); background: var(--red-bg); }
+.og .og-ws-var small { font-size: 11px; color: var(--sub); }
+.og .og-ws-var-v { font-size: 12px; color: var(--ink); background: #f7f8fa; border-radius: 6px; padding: 2px 6px; word-break: break-all; }
+.og .og-ws-var-reset { border: 0; background: none; padding: 0; text-align: left; font: inherit; font-size: 11px; color: var(--amber); cursor: pointer; }
+
+/* 抽屉 */
+.og .og-ws-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(340px, 90%); z-index: 20; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: -8px 0 28px #17223822; display: flex; flex-direction: column; overflow: hidden; }
+.og .og-ws-drawer-h { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--line2); }
+.og .og-ws-drawer > .og-wa-props { flex: 1; overflow: auto; }
+
+/* 版本 */
+.og-ws-vers { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow: auto; margin: 10px 0; }
+.og-ws-ver { border: 1px solid #e0e5ec; border-radius: 10px; padding: 8px 10px; }
+.og-ws-ver.draft { background: #fdf8ef; border-style: dashed; }
+.og-ws-ver-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.og-ws-ver-h span { color: #65748a; font-size: 12px; }
+.og-ws-ver-h em { font-style: normal; flex: 1; font-size: 12.5px; }
+.og-ws-ver-h .btn { min-height: 26px; padding: 2px 9px; font-size: 12px; }
+.og-ws-ver ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: #3d5266; }
+.og-ws-ver-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 8px; }
+.og-ws-ver-pages small { color: #65748a; font-size: 11.5px; }
+
+/* 应用部件 */
+.og .og-wa-hint { display: grid; place-items: center; text-align: center; padding: 12px; color: var(--sub); font-size: 12.5px; }
+.og .og-wa-table { display: flex; flex-direction: column; min-height: 0; }
+.og .og-wa-scroll { flex: 1; min-height: 0; overflow: auto; }
+.og .og-wa-table table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.og .og-wa-table th { position: sticky; top: 0; background: #f7f8fa; text-align: left; font-weight: 600; color: var(--ink2); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; z-index: 1; }
+.og .og-wa-table td { padding: 4px 8px; border-bottom: 1px solid var(--line2); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.og .og-wa-table tbody tr { cursor: pointer; }
+.og .og-wa-table tbody tr:hover { background: #f4f7fb; }
+.og .og-wa-table tbody tr.on { background: var(--brand-bg); }
+.og .og-wa-table td input { min-height: 24px !important; padding: 0 4px; font-size: 12.5px; width: 100%; }
+.og .og-wa-more { width: 30px; padding: 2px 4px !important; }
+.og .og-wa-more .ic-btn { width: 22px; height: 22px; border-color: transparent; background: transparent; }
+.og .og-wa-foot { flex: none; padding: 4px 8px; font-size: 11px; color: var(--sub); border-top: 1px solid var(--line2); }
+.og .og-wa-edited { font-style: normal; font-size: 10px; margin-left: 4px; padding: 0 4px; border-radius: 6px; background: var(--amber-bg); color: var(--amber); cursor: help; }
+.og-wa-menu-mask { position: fixed; inset: 0; z-index: 70; }
+.og-wa-menu { position: fixed; min-width: 160px; background: #fff; border: 1px solid #e0e5ec; border-radius: 10px; box-shadow: 0 10px 30px #17223822; padding: 5px; display: flex; flex-direction: column; }
+.og-wa-menu small { padding: 3px 9px 5px; color: #8395a4; font-size: 11px; }
+.og-wa-menu button { border: 0; background: none; text-align: left; padding: 7px 9px; border-radius: 7px; font: inherit; font-size: 13px; cursor: pointer; }
+.og-wa-menu button:hover { background: #e9f0ff; }
+.og .og-wa-filter { overflow: auto; padding: 4px 10px 10px; }
+.og .og-wa-fgroup h4 { margin: 8px 0 4px; }
+.og .og-wa-fgroup button { position: relative; display: flex; align-items: center; width: 100%; border: 0; background: none; padding: 4px 6px; border-radius: 6px; font: inherit; font-size: 12.5px; cursor: pointer; overflow: hidden; }
+.og .og-wa-fgroup button span { position: relative; z-index: 1; flex: 1; text-align: left; }
+.og .og-wa-fgroup button i { position: absolute; left: 0; top: 0; bottom: 0; background: #eef2f8; }
+.og .og-wa-fgroup button b { position: relative; z-index: 1; font-weight: 500; color: var(--sub); }
+.og .og-wa-fgroup button:hover span { color: var(--brand); }
+.og .og-wa-fgroup button.on { box-shadow: inset 0 0 0 1px var(--brand); }
+.og .og-wa-fgroup button.on i { background: var(--brand-bg); }
+.og .og-wa-clear { margin-top: 8px; border: 0; background: none; color: var(--brand); font: inherit; font-size: 12px; padding: 0; text-align: left; cursor: pointer; }
+.og .og-wa-metric { display: flex; flex-direction: column; justify-content: center; padding: 8px 14px; }
+.og .og-wa-metric b { font-size: 34px; line-height: 1.1; color: var(--ink); }
+.og .og-wa-metric small { color: var(--sub); font-size: 12px; }
+.og .og-wa-metric.hot b, .og .og-wa-metric.hot small { color: var(--red); }
+.og .og-wa-props { overflow: auto; padding: 8px 12px; }
+.og .og-wa-props-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.og .og-wa-props-h b { font-size: 15px; }
+.og .og-wa-props-h small { color: var(--sub); }
+.og .og-wa-props dl { margin: 0; display: flex; flex-direction: column; }
+.og .og-wa-props dl > div { display: grid; grid-template-columns: 90px 1fr; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line2); font-size: 12.5px; }
+.og .og-wa-props dt { color: var(--sub); }
+.og .og-wa-props dd { margin: 0; word-break: break-all; }
+.og .og-wa-btns { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 6px; padding: 8px; }
+.og-wa-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.og-wa-form > label, .og-wa-form > fieldset { display: flex; flex-direction: column; gap: 4px; border: 0; padding: 0; margin: 0; }
+.og-wa-form > label > span, .og-wa-form legend { font-size: 12.5px; color: #65748a; padding: 0; }
+.og-wa-form fieldset > * + * { margin-top: 6px; }
+.og-wa-form .og-wc-inline { flex-direction: row; }
+.og-wa-note { margin: 0; font-size: 11.5px; color: #65748a; line-height: 1.5; }
+.og-wa-warn { margin: -4px 0 0; font-size: 12px; color: #c9372c; }
