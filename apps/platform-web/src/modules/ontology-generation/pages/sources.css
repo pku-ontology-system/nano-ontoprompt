@@ -213,3 +213,22 @@ main[data-route] .og .og-src-search input { border: 0; outline: 0; min-height: 0
   .og .og-gen-canvas { height: 420px; }
   .og .og-gen-side { max-height: 420px; }
 }
+/* AI 证据面板 */
+.og .og-gen-ev { margin-top: 12px; padding: 12px 14px; }
+.og .og-gen-evh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.og .og-gen-evh h3 { margin: 0; font-size: 14px; }
+.og .og-gen-evh .og-seg button:disabled { opacity: .45; cursor: default; }
+.og .og-gen-evb { margin-top: 8px; }
+.og .og-gen-evb .og-tbl td { vertical-align: top; }
+.og .og-gen-evb tr.off { opacity: .55; }
+.og .og-gen-evs { display: block; color: var(--mute); font-size: 11px; line-height: 1.5; }
+.og .og-gen-evs.top { color: var(--ink2); font-weight: 500; }
+.og .og-gen-evnote { margin: 8px 0 0; font-size: 12px; }
+.og .og-gen-queue { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.og .og-gen-queue li { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line2); border-radius: 8px; padding: 7px 10px; }
+.og .og-gen-queue li.hot { border-color: #f0c98a; background: #fffdf8; }
+.og .og-gen-ent { width: 60px; height: 5px; border-radius: 5px; background: var(--line2); overflow: hidden; }
+.og .og-gen-ent i { display: block; height: 100%; background: var(--amber); }
+.og .og-gen-issues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.og .og-gen-issues li { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.og .og-gen-q { max-width: 640px; }

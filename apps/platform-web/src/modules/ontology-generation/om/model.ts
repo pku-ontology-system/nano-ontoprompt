@@ -4,6 +4,7 @@
    还没有接后台：状态存在本模块的浏览器存储里（store.tsx 的 om 字段）。 */
 import { allSources, clock, confidence, ontoRels, relKey, typeAttrs, typeCount, typeDef, type Onto } from '../api';
 import { RELS, TYPES, TYPE_GROUP, type Attr, type Rel, type Table, type TypeDef } from '../data';
+import { analyze, entropy, featText, fkCandidates, globalConsistency, voteText, VOCAB, withVocab, type FkCand, type Vocab } from '../ai/pipeline';
 
 export type Base = '文本' | '整数' | '小数' | '布尔' | '日期' | '日期时间' | '枚举' | '时间序列' | '时长';
 export const BASES: Base[] = ['文本', '整数', '小数', '布尔', '日期', '日期时间', '枚举', '时间序列', '时长'];
@@ -38,7 +39,9 @@ export const KIND_CN: Record<Kind, string> = { types: '对象类型', links: '�
 export const KINDS: Kind[] = ['types', 'links', 'actions', 'shared', 'groups', 'ifaces', 'vtypes'];
 
 export interface Note { who: string; at: string; text: string; key?: string }
-export interface Proposal { title: string; desc: string; by: string; at: string; reviewers: string[]; verdict: Record<string, 'ok' | 'no'>; notes: Note[]; resolve: Record<string, 'main' | 'branch'> }
+/** AI 起草的说明：起草顺序、每项改动的证据（按改动的 key）、校验发现的问题 */
+export interface AiNote { order: string[]; ev: Record<string, string[]>; issues: string[] }
+export interface Proposal { title: string; desc: string; by: string; at: string; reviewers: string[]; verdict: Record<string, 'ok' | 'no'>; notes: Note[]; resolve: Record<string, 'main' | 'branch'>; ai?: AiNote }
 /** 分支：base 是开分支时的主干，snap 是已保存的内容，work 是还没保存的编辑 */
 export interface Branch { id: string; name: string; by: string; at: string; base: Snap; snap: Snap; work: Snap; state: 'open' | 'review' | 'merged' | 'closed'; ai?: boolean; prop?: Proposal }
 export interface Hist { at: string; who: string; text: string; branch: string }
@@ -273,26 +276,42 @@ export function aiProps(t: OType, tb?: Table): OProp[] {
 /** 表名起 API 名：dwd_equipment → Equipment，mes.inspection → Inspection */
 export const apiOfTable = (name: string) => name.replace(/^\w+\./, '').replace(/^(dwd|ods|dim|dws|ads|fact|ts)_/i, '').split(/[_\W]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('');
 
-export function aiType(tb: Table): { name: string; desc: string; props: OProp[]; pk: string; title: string } {
-  const name = tb.cn.replace(/(台账|表|清单|（.*）)$/, '');
-  const props = tb.cols.map((c, i): OProp => ({ id: 'p' + (i + 1), name: c[2].replace(/（.*$/, '') || c[0], api: camel(c[0]), base: c[4] === 'code' ? '枚举' : /int/.test(c[1]) ? '整数' : /float|double|numeric/.test(c[1]) ? '小数' : /timestamp/.test(c[1]) ? '日期时间' : /date/.test(c[1]) ? '日期' : '文本',
-    col: c[0], status: '试验', vis: i === 0 ? '突出' : '普通', desc: c[2], unit: '', vt: null, shared: null, method: c[4] === 'pk' ? '声明主键' : '大模型补全', sample: c[3] }));
-  const pk = props.find((p, i) => tb.cols[i][4] === 'pk') || props.find(p => /_id$/.test(p.col || '')) || props[0];
-  const title = props.find(p => /名称|姓名|标题/.test(p.name)) || props.find(p => p.col === 'name') || pk;
-  return { name, desc: `${name}：${tb.cn}，来自 ${tb.name}，共 ${tb.cols.length} 列（大模型根据表名和列注释起草）`, props: aiProps({ props } as OType, tb), pk: pk.id, title: title.id };
+/** 本体里已有的叫法：类型名、每个类型里“列 → 属性名”，起草时优先沿用 */
+export const vocabOf = (s: Snap): Vocab => withVocab(VOCAB, s.types.map(t => t.name), s.types.flatMap(t => t.props.filter(p => p.col).map(p => ({ type: t.name, field: p.col!, name: p.name }))));
+/** AI 填写的依据，放在建议旁边给人看 */
+export interface TypeEv { name: string; pk: string; title: string[]; props: string; warn: string[] }
+/** 新建对象类型时 AI 一键填：名称、描述、主键、标题、属性。走 ai/pipeline：画像 → 主键 → 标题 → 中文名 */
+export function aiType(tb: Table, s?: Snap): { name: string; desc: string; props: OProp[]; pk: string; title: string; ev: TypeEv } {
+  const r = analyze(tb, tb.kind, s ? vocabOf(s) : VOCAB); const name = r.name.name;
+  const props = tb.cols.map((c, i): OProp => ({ id: 'p' + (i + 1), name: r.cols[i].name.name, api: camel(c[0]), base: r.cols[i].base, col: c[0], status: '试验', vis: i === 0 ? '突出' : '普通', desc: c[2], unit: '', vt: null, shared: null,
+    method: c[4] === 'pk' ? '声明主键' : '大模型补全', sample: c[3] }));
+  const pid = (col?: string) => props.find(p => p.col === col)?.id;
+  const pk = pid(r.pk.cols[0]) || props[0].id; const title = pid(r.title.col) || pk;
+  const from = r.cols.reduce<Record<string, number>>((a, c) => ({ ...a, [c.name.from]: (a[c.name.from] || 0) + 1 }), {});
+  const warn = [...(r.pk.cols.length > 1 ? [`主键要用 ${r.pk.cols.join(' + ')} 两列，对象类型只能选一列：先填了 ${r.pk.cols[0]}，需要人看`] : []), ...(r.pk.how === '没找到' ? ['没找到主键，需要人选'] : []),
+    ...(r.title.votes.yes < 3 ? ['标题的 3 次判断不一致，需要人看'] : []), ...(s?.types.some(t => t.name === name) ? [`已有类型叫「${name}」：可能是同一批对象，考虑改已有类型而不是新建`] : [])];
+  return { name, desc: `${name}：${tb.cn}，来自 ${tb.name}，共 ${tb.cols.length} 列（大模型根据表名、列注释和样本起草）`, props: aiProps({ props } as OType, tb), pk, title,
+    ev: { name: `${r.name.from}，${r.name.why}`, pk: `${r.pk.cols.join(' + ') || '—'}，${r.pk.why}`, title: r.title.cands.map(c => `${c.col} ${c.score}（${c.why}）`),
+      props: Object.entries(from).map(([k, n]) => `${k} ${n}`).join(' · '), warn } };
 }
-export interface LinkHint { a: string; b: string; fk: string; aName: string; bName: string; conf: number; why: string }
-/** AI 推荐关系：一端的列等于另一端主键列（同名，或数据表声明了外键） */
+export interface LinkHint { a: string; b: string; fk: string; aName: string; bName: string; conf: number; why: string; ev: FkCand; unsure: boolean }
+/** AI 推荐关系：本体里各类型背后的表一起跑外键打分和大模型裁决，去掉已经有的关系。判断不一致的排在前面 */
 export function aiLinks(s: Snap): LinkHint[] {
+  const ends = s.types.flatMap(t => { const tb = findTable(t.ds); return tb ? [{ t, tb }] : []; });
+  // 测点、高温事件都来自读数表：同一张表只算一次；主键用本体里选的那一列
+  const tables = [...new Map(ends.map(e => [e.tb.name, e.tb])).values()];
+  const typesOf = (n: string) => ends.filter(e => e.tb.name === n).map(e => e.t);
+  const pkOf = (tb: Table) => { const t = typesOf(tb.name)[0]; return t?.props.find(p => p.id === t.pk)?.col || null; };
   const out: LinkHint[] = [];
-  s.types.forEach(A => { const tb = findTable(A.ds);
-    A.props.forEach(p => { if (!p.col || p.id === A.pk) return; const col = tb?.cols.find(c => c[0] === p.col); const ref = col?.[4]?.startsWith('fk:') ? col[4].slice(3) : null;
-      s.types.forEach(B => { if (B.id === A.id) return; const bpk = B.props.find(x => x.id === B.pk);
-        const hit = ref ? B.ds === ref : !!bpk?.col && (bpk.col === p.col || bpk.col.replace(/_/g, '') === p.col!.replace(/[-_]/g, '').replace(/code$/, 'id'));
-        if (!hit || s.links.some(l => l.a === A.id && l.b === B.id && (l.fk === p.id || !l.fk))) return;
-        out.push({ a: A.id, b: B.id, fk: p.id, aName: p.name.replace(/(编号|编码|ID|id)$/, '') || '关联', bName: A.name, conf: ref ? 1 : 0.9, why: ref ? `${A.ds}.${p.col} 声明了外键 → ${B.ds}` : `${A.name}.${p.col} 与「${B.name}」的主键列同名` }); }); }); });
-  return out;
+  globalConsistency(fkCandidates(tables, { pkOf, from: () => true })).filter(c => !c.dropped && (c.verdict === '同意' || c.verdict === '不确定')).forEach(c => typesOf(c.from).forEach(A => typesOf(c.to).forEach(B => {
+    const p = A.props.find(x => x.col === c.col); if (!p || A.id === B.id || s.links.some(l => l.a === A.id && l.b === B.id && (l.fk === p.id || !l.fk))) return;
+    out.push({ a: A.id, b: B.id, fk: p.id, aName: p.name.replace(/(编号|编码|ID|id)$/, '') || '关联', bName: A.name, conf: c.conf, ev: c, unsure: c.verdict === '不确定',
+      why: c.declared ? `${A.ds}.${p.col} 声明了外键 → ${B.ds}` : `${A.ds}.${p.col} → ${B.ds}.${c.toCol}` });
+  })));
+  return out.sort((x, y) => entropy(y.ev.votes) - entropy(x.ev.votes) || x.conf - y.conf);
 }
+/** 关系的证据写进链接说明：采用以后在链接页、提案里也能看到 */
+export const linkDesc = (h: LinkHint) => `${h.why}；${featText(h.ev)}；${voteText(h.ev)}`;
 export interface ActHint { name: string; desc: string; rules: { op: RuleOp; type: string }[]; params: { name: string; base: Base }[] }
 /** AI 推荐动作：有枚举属性就“修改状态”，再加标准的新建、删除；有指向人员的关系就“指派” */
 export function aiActions(s: Snap, id: string): ActHint[] {

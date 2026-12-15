@@ -28,11 +28,12 @@ export function SaveBar({ go }: { go: Go }) {
   </div>;
 }
 
-function ChangeRow({ c, snap, ai, dep, children }: { c: Change; snap: Snap; ai?: boolean; dep?: boolean; children?: React.ReactNode }) {
+function ChangeRow({ c, snap, ai, dep, ev, children }: { c: Change; snap: Snap; ai?: boolean; dep?: boolean; ev?: string[]; children?: React.ReactNode }) {
   const r = check(snap, c);
   return <li className="og-om-chg">
     <div className="og-om-chg-h"><Pill kind={c.op === '新建' ? 'ok' : c.op === '删除' ? 'bad' : 'info'}>{c.op}</Pill><span className="sub">{KIND_CN[c.kind]}</span><b>{c.name}</b>{(c.after as OType | undefined)?.origin === 'AI 起草' && <Pill kind="warn">AI 起草</Pill>}{ai && <Pill kind="warn">{dep ? '用到 AI 新建的资源 · 一起转成提案' : 'AI 生成 · 保存后转成提案'}</Pill>}<span className="grow" />{children}</div>
     {c.detail.length > 0 && <ul className="og-om-det">{c.detail.map((d, i) => <li key={i}>{d}</li>)}</ul>}
+    {ev && ev.length > 0 && <div className="og-om-ev" aria-label="AI 证据"><b><Icon name="ListChecks" size={13} />AI 证据</b><ul>{ev.map((x, i) => <li key={i} className={/需要人看|已有类型/.test(x) ? 'warn' : ''}>{x}</li>)}</ul></div>}
     {r.err.map((e, i) => <div key={'e' + i} className="og-om-msg err"><Icon name="CircleX" size={13} />{e}</div>)}
     {r.warn.map((w, i) => <div key={'w' + i} className="og-om-msg warn"><Icon name="TriangleAlert" size={13} />{w}</div>)}
   </li>;
@@ -86,6 +87,8 @@ export function ProposalPage({ id, go }: { id: string; go: Go }) {
       <ol className="og-om-pstep">{['准备', `审阅（${nOk}/${cs.length} 已批准）`, '合并'].map((x, i) => <li key={i} className={i < stage || b.state === 'merged' ? 'done' : i === stage ? 'on' : ''}><span>{i < stage || b.state === 'merged' ? <Icon name="Check" size={12} /> : i + 1}</span>{x}</li>)}</ol>
     </div>
     {b.prop?.desc && <p className="og-om-pdesc">{b.prop.desc}</p>}
+    {b.prop?.ai && <div className="og-om-ainote"><p className="og-om-order"><Icon name="ArrowRight" size={13} />起草顺序（按外键）：{b.prop.ai.order.join(' → ')}</p>
+      {b.prop.ai.issues.map(x => <p key={x} className="og-om-msg warn"><Icon name="TriangleAlert" size={13} />校验：{x}</p>)}</div>}
 
     {b.state === 'open' && <section className="og-om-blk"><div className="og-om-blk-h"><h3>发起提案</h3></div>
       {unsaved > 0 && <p className="og-om-msg warn"><Icon name="TriangleAlert" size={13} />还有 {unsaved} 处未保存的编辑，不会进入提案。先在底部保存。</p>}
@@ -98,7 +101,7 @@ export function ProposalPage({ id, go }: { id: string; go: Go }) {
 
     <section className="og-om-blk"><div className="og-om-blk-h"><h3>改动</h3><em className="num">{cs.length}</em><span className="grow" />{b.state === 'review' && <span className="sub">逐项批准或驳回</span>}</div>
       <ul className="og-om-chgs">{cs.map(c => { const t = c.kind === 'types' ? c.after as OType | undefined : undefined; const needCheck = !!t && t.origin === 'AI 起草' && !t.checked;
-        return <ChangeRow key={c.key} c={c} snap={c.op === '删除' ? b.base : b.snap}>{b.state === 'review' && <span className="og-om-verdict">
+        return <ChangeRow key={c.key} c={c} snap={c.op === '删除' ? b.base : b.snap} ev={b.prop?.ai?.ev[c.key]}>{b.state === 'review' && <span className="og-om-verdict">
           {v[c.key] === 'ok' && <Pill kind="ok">已批准</Pill>}{v[c.key] === 'no' && <Pill kind="bad">已驳回</Pill>}
           <Button disabled={needCheck || v[c.key] === 'ok' || check(b.snap, c).err.length > 0} onClick={() => upd(bb => { bb.prop!.verdict[c.key] = 'ok'; bb.prop!.notes.push({ who: ME, at: now(), text: '批准：' + c.name, key: c.key }); })}>批准</Button>
           <Button disabled={v[c.key] === 'no'} onClick={() => upd(bb => { bb.prop!.verdict[c.key] = 'no'; bb.prop!.notes.push({ who: ME, at: now(), text: '驳回：' + c.name, key: c.key }); })}>驳回</Button></span>}

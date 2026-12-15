@@ -12,6 +12,8 @@ import { Pill } from '../bits';
 import { trimFeed, KIND_CN, clock, fmt, relKey, type Onto } from '../api';
 import { RELS, TABLE_LABEL, TODAY, TYPES, type Rel, type Source, type Table, type TableKind, type TypeDef } from '../data';
 import { useOg, type OgState } from '../store';
+import { run as aiRun, type GenResult } from '../ai/pipeline';
+import { EvPanel, relEv } from './sources-ev';
 
 /** 勾选的一张表，以及这次按什么处理（普通 / 时序 / 状态变更） */
 export interface PickItem { s: Source; t: Table; kind: TableKind }
@@ -22,10 +24,10 @@ const STEPS = [
   { k: 'meta', name: '读取元数据', sub: '字段、注释、主外键、码表', ms: 1400 },
   { k: 'profile', name: '数据画像', sub: '取样，统计空值率、取值分布、值域重合', ms: 1800 },
   { k: 'entity', name: '识别实体', sub: '有主键的表 → 实体类型；状态变更表 → 带有效期的属性', ms: 1600 },
-  { k: 'rel', name: '识别关系', sub: '声明外键直接采用；没有外键的按值域重合推断', ms: 1700 },
+  { k: 'rel', name: '识别关系', sub: '声明外键直接采用；其余按包含率等四项打分，过 0.4 交大模型判断', ms: 1700 },
   { k: 'ts', name: '时序识别', sub: '时间列 + 数值列 → 测点；窗口统计；按规则生成事件', ms: 2000 },
-  { k: 'llm', name: '大模型补全', sub: '中文名称、描述、单位（本机模型）', ms: 2000 },
-  { k: 'check', name: '校验', sub: '主键唯一、外键完整、推断关系置信度', ms: 1000 },
+  { k: 'llm', name: '大模型补全', sub: '中文名称（先沿用已有叫法）、描述、单位（本机模型）', ms: 2000 },
+  { k: 'check', name: '校验', sub: '主键唯一、外键完整、重复和命名；按判断分歧排审阅顺序', ms: 1000 },
   { k: 'write', name: '写入', sub: '写入本体库；开启持续更新', ms: 900 },
 ];
 /** 每一步最多几张表同时处理（PRD 4.4.2 分层并行） */
@@ -113,6 +115,8 @@ interface Plan {
   base: string[]; custom: Record<string, TypeDef>; customRels: Rel[]; steps: PStep[];
   ev: { t: number; fn: (a: Acts) => void }[]; lanes: Record<string, [number, number][]>; total: number; def: (k: string) => TypeDef;
   stats: { types: number; attrs: number; rels: number; points: number; events: number; instances: number };
+  /** AI 流水线的结果：每张表的画像、主键、标题、名称，关系的打分和票数，校验问题，审阅顺序 */
+  ai: GenResult;
 }
 
 function plan(list: PickItem[], opt: GenOpt, target?: Onto): Plan {
@@ -137,6 +141,8 @@ function plan(list: PickItem[], opt: GenOpt, target?: Onto): Plan {
   const tsTables = tables.filter(x => x.kind === 'ts');
   const nonTsRels = rels.filter(r => r[3] !== '时序识别'); const inf = rels.filter(r => r[3] === '推断');
   const instances = types.reduce((a, k) => a + def(k).n, 0);
+  const ai = aiRun(tables.map(x => x.t), { kindOf: t => tables.find(x => x.t.name === t.name)!.kind });
+  const unsure = ai.links.filter(l => l.verdict === '不确定').length;
   const stats = { types: types.length, attrs: types.reduce((a, k) => a + def(k).attrs.length, 0), rels: rels.length,
     points: types.includes('point') ? TYPES.point.n : 0, events: types.includes('event') ? TYPES.event.n : 0, instances };
   // 每一步的产出数量（PRD 4.2.5：每步显示耗时和产出数量）
@@ -147,7 +153,7 @@ function plan(list: PickItem[], opt: GenOpt, target?: Onto): Plan {
     profile: `取样 ${fmt(tables.reduce((a, x) => a + Math.min(x.t.rows, 5000), 0))} 行`,
     entity: `${entTypes.size} 个实体类型`,
     rel: `${nonTsRels.length} 条关系${inf.length ? `（推断 ${inf.length}）` : ''}`,
-    ts: tsOut, llm: `${types.length} 个中文名称`, check: '全部通过', write: `${fmt(instances)} 个实例`,
+    ts: tsOut, llm: `${types.length} 个中文名称`, check: ai.issues.length ? `${ai.issues.length} 个问题 · ${unsure} 条关系待审` : '全部通过', write: `${fmt(instances)} 个实例`,
   };
   const steps: PStep[] = []; let t = 0;
   STEPS.filter(s => s.k !== 'ts' || tsTables.length).forEach(s => { steps.push({ ...s, t0: t, t1: t + s.ms, out: OUT[s.k] }); t += s.ms; });
@@ -185,7 +191,8 @@ function plan(list: PickItem[], opt: GenOpt, target?: Onto): Plan {
     if (s.k === 'check') {
       const nPk = tables.filter(x => x.t.cols.some(c => c[4] === 'pk')).length, decl = rels.filter(r => r[3] === '声明外键').length;
       at(t0 + 150, g => g.log(`主键唯一：${nPk} / ${nPk} 张表通过`)); at(t0 + 400, g => g.log(`外键完整：${decl} 条声明外键，完整率 100%`));
-      if (inf.length) at(t0 + 650, g => g.log(`推断关系 ${inf.length} 条，值域重合都在 97% 以上，标为「推断」`));
+      if (ai.links.length) at(t0 + 600, g => g.log(`关系判断：${ai.links.length - unsure} 条一致通过${unsure ? `，${unsure} 条 3 次判断不一致，放进「先审这些」` : ''}`));
+      if (ai.issues.length) at(t0 + 700, g => g.log(`校验发现 ${ai.issues.length} 个问题：${[...new Set(ai.issues.map(i => i.kind))].join('、')}`));
       at(t0 + 800, g => g.check());
     }
     if (s.k === 'write') {
@@ -195,7 +202,7 @@ function plan(list: PickItem[], opt: GenOpt, target?: Onto): Plan {
     }
   });
   ev.sort((a, b) => a.t - b.t);
-  return { tables, types, rels, base, custom, customRels, steps, ev, lanes, total: t, def, stats };
+  return { tables, types, rels, base, custom, customRels, steps, ev, lanes, total: t, def, stats, ai };
 }
 
 /** 表节点在画布上的位置：同一类型的多张表并排 */
@@ -260,7 +267,8 @@ function makeActs(g: Run, P: Plan, onFinish: () => void): Acts {
     },
     rel: r => {
       g.ge.set(relKey(r), { source: 'y:' + r[0], target: 'y:' + r[1], label: r[2] + (r[3] === '推断' ? ' · 推断' : ''), cls: r[3] === '推断' ? 'inf' : r[3] === '时序识别' ? 'tsr' : 'decl' });
-      acts.log((r[3] === '推断' ? '推断：' : r[3] === '时序识别' ? '时序：' : '外键：') + r[5]); g.dirty = true;
+      const e = relEv(P, r); const tail = !e ? '' : e.declared ? '' : ` · 得分 ${e.score}，大模型 3 次 ${e.votes?.yes ?? 0} 次同意 → ${e.verdict}`;
+      acts.log((r[3] === '推断' ? '推断：' : r[3] === '时序识别' ? '时序：' : '外键：') + r[5] + tail); g.dirty = true;
     },
     name: k => { const n = g.gn.get('y:' + k); if (!n || n.cls.includes('ctx')) return; const d = P.def(k); n.label = d.name; n.cls = 'typ'; acts.log(`${TABLE_LABEL[k] || k} → ${d.name}（${fmt(d.n)} 个实例）`); g.dirty = true; },
     check: () => { g.gn.forEach(n => { if (n.cls.startsWith('typ') && !n.cls.includes('ctx')) n.cls = 'typ ok'; }); g.dirty = true; },
@@ -415,5 +423,6 @@ export function GenRun({ list, opt, onExit }: { list: PickItem[]; opt: GenOpt; o
         <div className="og-gen-logs" ref={logEl} role="log" aria-live="polite">{g.logs.map(([t, s], i) => <div key={i}><time>{t}</time>{s}</div>)}</div>
       </div>
     </div>
+    <EvPanel P={P} done={g.done} past={k => { const i = P.steps.findIndex(x => x.k === k); return g.done || (i >= 0 && i < cur); }} />
   </div>;
 }

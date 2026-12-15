@@ -249,7 +249,7 @@ main[data-route] .og .og-om-filter input { border: 0; min-height: 28px; padding:
 .og-om-tables button > small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
 /* AI 优先：推荐和一键填写 */
 .og-om-aibar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--amber-bg); color: var(--amber); }
-.og-om-aibar span { flex: 1; }
+.og-om-aibar > span:not(.icon) { flex: 1; }
 .og-om-hints { border: 1px solid #f0d9b0; background: #fffaf1; border-radius: 10px; padding: 10px; }
 .og-om-hints-h { display: flex; align-items: center; gap: 6px; color: var(--amber); margin-bottom: 6px; }
 .og-om-hints-h em { font-style: normal; background: var(--amber-bg); border-radius: 6px; padding: 0 6px; font-size: 12px; }
@@ -280,3 +280,17 @@ main[data-route] .og .og-om-filter input { border: 0; min-height: 28px; padding:
 .og-om-sem small { color: var(--sub); }
 .og-om-sem em { font-style: normal; color: var(--brand-d); font-size: 12px; }
 @media (max-width: 1100px) { .og-om-sem { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* AI 证据：建议旁边的依据（画像数字、命中的规则、3 次判断的票数） */
+.og-om-aiev { border: 1px solid #f0d9b0; background: #fffaf1; border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+.og-om-aiev > b, .og-om-ev > b { display: flex; align-items: center; gap: 5px; color: var(--amber); font-size: 12px; }
+.og-om-aiev dl { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 3px 8px; margin: 6px 0 0; }
+.og-om-aiev dt { color: var(--mute); }
+.og-om-aiev dd { margin: 0; color: var(--ink2); }
+.og-om-hints li.unsure { border-color: #f0c98a; background: #fffdf8; }
+.og-om-flag { font-style: normal; font-weight: 500; font-size: 11px; color: var(--amber); background: var(--amber-bg); border-radius: 6px; padding: 0 6px; margin-left: 6px; }
+.og-om-hints small.og-om-evl { color: var(--mute); font-size: 11px; }
+.og-om-ev { margin-top: 6px; padding: 6px 9px; border-radius: 7px; background: #fafbfc; border: 1px solid var(--line2); }
+.og-om-ev ul { margin: 4px 0 0; padding-left: 18px; color: var(--ink2); font-size: 12px; }
+.og-om-ev li.warn { color: var(--amber); }
+.og-om-order { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--ink2); font-size: 12px; }
+.og-om-ainote { margin: 0 0 10px; }
