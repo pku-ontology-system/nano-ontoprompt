@@ -2,14 +2,19 @@
 import { useCallback, useMemo } from 'react';
 import type { Onto } from '../api';
 import { useOg, type OgState } from '../store';
-import { initSem, mainOf, syncMaps } from './model';
+import { breakingSteps, initSem, mainOf, stamp, syncMaps } from './model';
 import type { SemState } from './types';
 
 /** 取（必要时建立）某个本体的语义层；本体管理主干的版本变了，就补上新的映射 */
 export function semOf(d: OgState, o: Onto): SemState {
   d.sem ||= {}; const main = mainOf(d, o); const ver = d.om?.[o.id]?.ver || 1;
-  const s = d.sem[o.id] ||= initSem(o, main);
-  if (s.ver !== ver) syncMaps(s, main, ver);
+  const s = d.sem[o.id] ||= { ...initSem(o, main), ver, last: structuredClone(main) };
+  if (s.ver !== ver) {
+    // 本体管理保存或合并了：破坏性改动生成迁移单（照 Foundry：先出新版本，选好怎么处理编辑再切换）
+    const steps = s.last ? breakingSteps(s.last, main, s) : [];
+    if (steps.length) s.migs.unshift({ id: 'm' + s.seq++, at: stamp(), table: main.types.find(t => steps[0].target.startsWith(t.name))?.ds || '', title: `本体 v${ver} 的破坏性改动：${steps.map(x => x.op + ' ' + x.target).join('，')}`, steps, state: '待试运行', log: [`${stamp()} 本体管理主干升到 v${ver}，发现 ${steps.length} 处破坏性改动`], from: 'ontology' });
+    syncMaps(s, main, ver); s.last = structuredClone(main);
+  }
   return s;
 }
 export function useSem(ontoId?: string) {
@@ -17,7 +22,8 @@ export function useSem(ontoId?: string) {
   const o = onto(ontoId);
   const s = useMemo(() => mainOf(state, o), [state, o]);
   const stored = state.sem?.[o.id];
-  const sem = useMemo(() => stored || initSem(o, s), [stored, o, s]);
+  const ver = state.om?.[o.id]?.ver || 1;
+  const sem = useMemo(() => stored || { ...initSem(o, s), ver }, [stored, o, s, ver]);
   const edit = useCallback((fn: (sem: SemState, d: OgState) => void) => mutate(d => { const x = d.ontos.find(y => y.id === o.id); if (x) fn(semOf(d, x), d); }), [mutate, o.id]);
   return { o, s, sem, edit, state };
 }

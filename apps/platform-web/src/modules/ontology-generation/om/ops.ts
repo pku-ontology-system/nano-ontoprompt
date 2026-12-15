@@ -3,6 +3,7 @@
    在分支上，编辑写在分支的 work 里，保存后进入 snap，发提案、审阅后合并。主干每变一次，都写回本体，本体总览跟着变。 */
 import { useCallback, useMemo } from 'react';
 import { useOg } from '../store';
+import { semOf } from '../sem/use';
 import { aiClosure, apply, branchOf, clone, conflicts, diff, check, fresh, merge, now, syncOnto, viewSnap, ME, type Branch, type OmOnto, type Snap } from './model';
 
 export function useOm() {
@@ -12,8 +13,9 @@ export function useOm() {
   const m = useMemo(() => stored || fresh(o), [stored, o]);
   const edit = useCallback((fn: (m: OmOnto) => void) => mutate(d => {
     d.om ||= {}; const onto = d.ontos.find(x => x.id === o.id)!; const target = d.om[o.id] ||= fresh(onto);
-    const ver = target.ver || 1; fn(target);
+    const ver = target.ver || 1; if (onto) semOf(d, onto); fn(target);
     // 主干变了（保存到主干、合并提案）：写回本体
+    if ((target.ver || 1) !== ver && onto) { semOf(d, onto); } // 语义层：补映射，破坏性改动生成迁移单
     if ((target.ver || 1) !== ver && onto) syncOnto(onto, target.main, target.hist.find(h => /^(保存|合并)/.test(h.text))?.text.replace(/，?主干升到 v\d+/, '') || '主干有改动');
   }), [mutate, o.id]);
   const b = branchOf(m);
