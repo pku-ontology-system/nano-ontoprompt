@@ -25,7 +25,6 @@ export const GROUPS: Group[] = ['应用部件', '概览', '结构', '实例', '�
     选中实例时必须同时带类型键 k，跟随类型的模块才能认出实例所属类型。实例星图找路径时发出 { path }（实例编号序列）。null 表示清空选中 */
 export type Pick = null | { k?: string; rel?: string; inst?: string; path?: string[] };
 
-/** 演示页上的一个模块：放在网格的第 r 行第 c 列（从 0 起），占 rs 行、cs 列。其余字段是该模块自己的配置项 */
 /** 演示页上的一个模块：放在网格的第 r 行第 c 列（从 0 起），占 rs 行、cs 列。其余字段是该模块自己的配置项。
     通用配置：title 改标题；inVar 输入变量；outVar 输出变量；show 显示条件 */
 export interface WidgetCfg { id: string; kind: string; r: number; c: number; rs: number; cs: number; text?: string; sub?: string; type?: string; inst?: string; follow?: 'fixed' | 'pick';
