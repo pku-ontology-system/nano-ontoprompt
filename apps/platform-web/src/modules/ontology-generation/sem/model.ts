@@ -107,6 +107,8 @@ function baseValue(o: Onto, t: OType, p: OProp, n: { id: string; label: string; 
   if (p.id === t.title) return n.label;
   const smp = p.sample || ''; const h = hash(n.id + p.id);
   if (p.base === '枚举') { const opts = smp.split(/\s*\/\s*/).filter(Boolean); if (t.id === 'eq' && /状态/.test(p.name)) return n.risk ? '高风险' : opts[h < .8 ? 0 : 1] || '正常'; return opts[Math.floor(h * opts.length)] || smp; }
+  // 样例是完整日期（如投产日期 2019-06-01）时，按对象错开年月；否则用对象的业务日期
+  if (p.base === '日期' && /^\d{4}-\d{2}-\d{2}$/.test(smp)) return `${+smp.slice(0, 4) - Math.floor(h * 6) + 2}-${pad(1 + Math.floor(hash(n.id + 'm') * 12))}-${pad(1 + Math.floor(hash(n.id + 'd') * 27))}`;
   if (p.base === '日期' || p.base === '日期时间') return '2026-' + n.d + (p.base === '日期时间' ? ` ${pad(6 + Math.floor(h * 12))}:${h < .5 ? '00' : '30'}` : '');
   const num = parseFloat(smp.replace(/[^\d.-]/g, '')); if (!isNaN(num) && /^[\d.\s-]+[^\d]*$/.test(smp)) return String(+(num * (0.8 + h * 0.4)).toFixed(num % 1 ? 1 : 0)) + smp.replace(/^[\d.\s-]+/, '');
   const ref = parents.get(n.id); const m = p.col && /(_id|line|equip|owner|assignee)$/.test(p.col) ? ref?.find(x => p.col!.startsWith('line') ? /^L\d/.test(x) : p.col === 'equip_id' ? /^EQ/.test(x) : /^U-/.test(x)) : undefined;

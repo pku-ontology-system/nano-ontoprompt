@@ -58,7 +58,7 @@ export function SemPage() {
 
 // ---------- 概览 ----------
 function Home({ go }: { go: SemGo }) {
-  const { o, s, sem, state } = useSem();
+  const { o, s, sem, state } = useSem(); const app = useApp();
   const objs = objects(o, s, sem); const tables = new Set(sem.maps.map(m => m.table));
   const srcs = new Set(sem.maps.map(m => sourceOf(m.table)?.name).filter(Boolean));
   const cand = sem.maps.flatMap(m => m.props).filter(p => p.state === '候选').length;
@@ -69,7 +69,7 @@ function Home({ go }: { go: SemGo }) {
     ['映射', `${sem.maps.length} 个类型 · ${sem.links.length} 条链接`, cand ? <b className="warn">{cand} 处待确认</b> : '全部已确认', 'maps', ListTree],
     ['对象存储', `${fmt(objs.length)} 个对象（样本）`, `${virt} 个类型虚拟映射${fail ? ` · ${fail} 个同步失败` : ''}`, 'sync', Boxes],
     ['编辑记录', `${sem.edits.filter(e => e.state === '生效').length} 条生效`, '读的时候盖在源数据上', 'edits', PenLine],
-    ['本体', `${s.types.length} 类型 · ${s.links.length} 链接 · ${s.actions.length} 动作`, '本体管理的主干', '', Layers3],
+    ['本体', `${s.types.length} 类型 · ${s.links.length} 链接 · ${s.actions.length} 动作`, '本体管理的主干', '@本体管理', Layers3],
     ['应用与 AI', `${pages} 个演示页 · ${sem.terms.length} 个词条`, '只认本体，不直接查表', 'terms', Search],
   ];
   const cases: [string, string, string][] = [
@@ -81,7 +81,7 @@ function Home({ go }: { go: SemGo }) {
   return <div className="og-sem-home">
     <div className="og-om-sec-h"><h2>这一层在哪</h2><span className="sub">点每一层进去看</span></div>
     <div className="og-sem-layers">{layers.map(([n, a, b, to, I], i) => <div key={n} className="og-sem-lwrap">
-      <button type="button" className={'og-sem-layer' + (i === 1 || i === 2 || i === 3 ? ' mid' : '')} onClick={() => to ? go(to) : undefined} disabled={!to}>
+      <button type="button" className={'og-sem-layer' + (i === 1 || i === 2 || i === 3 ? ' mid' : '')} onClick={() => to.startsWith('@') ? app.query({ tab: to.slice(1), sem: '' }) : go(to)}>
         <I size={18} strokeWidth={1.7} /><b>{n}</b><span>{a}</span><small>{b}</small></button>
       {i < layers.length - 1 && <ArrowRight size={16} className="og-sem-arrow" />}</div>)}</div>
     <p className="og-sem-brace">语义层 = 映射 + 对象存储 + 编辑记录。往下接数据中台，往上给本体、应用和 AI 用。</p>
