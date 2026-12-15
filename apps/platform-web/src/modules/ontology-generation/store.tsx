@@ -7,9 +7,11 @@ import { INITIAL, KEY, syncOntoResources } from './resources';
 import { clock, trimFeed, typeName, type ExtraSource, type Onto } from './api';
 import type { WsState } from './workshop/types';
 import type { OmOnto } from './om/model';
+import type { SemState } from './sem/types';
 
 /** om：本体管理的内容（主干、分支、提案），按本体编号。第一次打开本体管理时才建立 */
-export interface OgState { v: 4; ontos: Onto[]; cur: string; extra: ExtraSource[]; seq: number; ws: WsState; om?: Record<string, OmOnto> }
+/** sem：语义层（映射、对象存储的同步、编辑记录、迁移、词典、指标、权限），按本体编号。第一次用到时建立 */
+export interface OgState { v: 4; ontos: Onto[]; cur: string; extra: ExtraSource[]; seq: number; ws: WsState; om?: Record<string, OmOnto>; sem?: Record<string, SemState> }
 
 export function initialOnto(): Onto {
   return { id: INITIAL.id, name: INITIAL.name, src: ['dp'], types: ['line', 'eq', 'point', 'wo', 'mt', 'staff', 'event'], modes: ['basic', 'ts'], dynamic: true,
