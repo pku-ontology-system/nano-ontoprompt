@@ -8,8 +8,14 @@ import type { Edit, LinkMap, Metric, MigStep, Migration, Policy, PropMap, SemSta
 export const SEM_ME = '张捷';
 const pad = (n: number) => String(n).padStart(2, '0');
 export const stamp = () => { const d = new Date(); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+/** 系统记录时间（双时间里的 tt）：YYYY-MM-DD HH:mm */
+export const nowFull = () => { const d = new Date(); return `${d.getFullYear()}-${stamp()}`; };
+export const today = () => nowFull().slice(0, 10);
+/** 编辑的两种时间；老数据没有时，按记录时间补 */
+export const ttOf = (e: Edit) => e.tt || `${new Date().getFullYear()}-${e.at}`;
+export const vtOf = (e: Edit) => e.vt || ttOf(e).slice(0, 10);
 /** 稳定的伪随机：同一个对象同一个属性每次取到同一个值 */
-const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; };
+export const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; };
 
 // ---------- 本体（本体管理的主干） ----------
 /** 语义层以本体管理的主干为准；还没打开过本体管理时，按生成结果建一份 */
@@ -72,9 +78,12 @@ export function initSem(o: Onto, s: Snap): SemState {
     if (s.types.some(t => t.id === 'mt')) eqm.derived.push({ prop: 'd:mt', name: '维保次数', expr: '计数 维保记录.针对', state: '已确认', how: '读的时候数关联的维保记录', conf: null, own: '派生' }); }
   const jobs: SyncJob[] = maps.map(m => { const tb = tableByName(m.table); return { id: id('j'), t: m.t, at: '11-17 02:0' + (seq % 10), kind: '增量', rows: tb?.rows || 0, changed: m.t === 'wo' ? 3 : m.t === 'mt' ? 2 : 0, ms: m.mode === '虚拟' ? 0 : 400 + Math.round(hash(m.t) * 2600), state: '成功', note: m.mode === '虚拟' ? '虚拟映射：不建索引，查询时下推到中台' : '' }; });
   const migs: Migration[] = o.drift === 'open' ? [driftMigration(id('m'))] : [];
+  // 扇出体检的示例：在「设备」上计数，却沿「工单 针对 设备」按工单类型分组，一台设备有几张工单就会被数几次
+  const fanL = s.links.find(l => l.a === 'wo' && l.b === 'eq');
+  const fanM: Metric[] = fanL && s.types.some(t => t.id === 'eq') ? [{ id: id('k'), name: '设备数（按工单类型）', t: 'eq', agg: '计数', prop: '', where: '', dims: ['类型'], unit: '台', desc: '每种工单涉及多少台设备', via: fanL.id }] : [];
   return { maps, links: s.links.map(l => linkMap(s, l)), jobs, edits: [], migs,
     terms: SEED_TERMS.filter(t => !/^\w+/.test(t.to) || s.types.some(x => t.to.startsWith(x.id)) || t.to.startsWith('action')).map(t => ({ ...t, id: id('g') })),
-    metrics: SEED_METRICS.filter(m => s.types.some(t => t.id === m.t)).map(m => ({ ...m, id: id('k') })),
+    metrics: [...SEED_METRICS.filter(m => s.types.some(t => t.id === m.t)).map(m => ({ ...m, id: id('k') })), ...fanM],
     policies: SEED_POLICIES.filter(p => s.types.some(t => t.id === p.t)).map(p => ({ ...p, id: id('r') })), ver: o.ver, seq };
 }
 export function driftMigration(id: string): Migration {
@@ -128,7 +137,7 @@ export function baseObjects(o: Onto, s: Snap): Obj[] {
   byKey.set(key, out); return out;
 }
 /** 派生属性的值：「计数 类型名.链接名」= 有多少个该类型的对象通过这条链接连到它 */
-function derivedValues(o: Onto, s: Snap, sem: SemState | undefined, objs: Obj[]): Obj[] {
+export function derivedValues(o: Onto, s: Snap, sem: SemState | undefined, objs: Obj[]): Obj[] {
   const ds = (sem?.maps || []).filter(m => m.derived.length); if (!ds.length) return objs;
   const smp = sample(o); const count = new Map<string, number>();
   smp.edges.forEach(e => { const from = smp.nodes.find(n => n.id === e[0]); if (from) { const k = e[1] + '|' + from.t + '|' + e[2]; count.set(k, (count.get(k) || 0) + 1); } });
@@ -140,12 +149,19 @@ function derivedValues(o: Onto, s: Snap, sem: SemState | undefined, objs: Obj[])
 export function objects(o: Onto, s: Snap, sem: SemState | undefined, t?: string): Obj[] {
   return derivedValues(o, s, sem, merged(o, s, sem, t));
 }
+/** 编辑按业务生效时间排，同一天按记录时间；后面的盖前面的 */
+export const byTime = (es: Edit[]) => es.slice().reverse().sort((a, b) => (vtOf(a) + ttOf(a)).localeCompare(vtOf(b) + ttOf(b)));
 function merged(o: Onto, s: Snap, sem: SemState | undefined, t?: string): Obj[] {
   const base = baseObjects(o, s).filter(x => !t || x.t === t);
   const eds = (sem?.edits || []).filter(e => e.state === '生效' && (!t || e.t === t)); if (!eds.length) return base;
+  return overlay(base, byTime(eds));
+}
+/** 把编辑（已按时间排好）盖到源数据上 */
+export function overlay(base: Obj[], eds: Edit[]): Obj[] {
+  if (!eds.length) return base;
   const by = new Map<string, Edit[]>(); eds.forEach(e => by.set(e.obj, [...(by.get(e.obj) || []), e]));
   return base.map(x => { const es = by.get(x.id); if (!es) return x; const v = { ...x.v }; const edited: Record<string, Edit> = {};
-    es.slice().reverse().forEach(e => { v[e.prop] = e.to; edited[e.prop] = e; }); return { ...x, v, edited }; });
+    es.forEach(e => { if (e.prop !== '—') { v[e.prop] = e.to; edited[e.prop] = e; } }); return { ...x, v, edited }; });
 }
 export const objById = (o: Onto, s: Snap, sem: SemState | undefined, id: string) => objects(o, s, sem).find(x => x.id === id);
 
@@ -153,22 +169,25 @@ export const objById = (o: Onto, s: Snap, sem: SemState | undefined, id: string)
 /** 动作参数对到属性：参数名去掉「新的」「新」后和属性名相同，或包含属性名 */
 export const paramProp = (t: OType, param: string) => { const n = param.replace(/^新的?/, ''); return t.props.find(p => p.name === n) || t.props.find(p => n.includes(p.name) || p.name.includes(n)); };
 /** 执行动作：修改规则对每个能对上属性的参数写一条编辑；新建、删除在演示里只记一条日志式编辑 */
-export function runAction(sem: SemState, s: Snap, o: Onto, a: OAction, objId: string, values: Record<string, string>, who = SEM_ME): Edit[] {
-  const out: Edit[] = []; const at = stamp();
+export function runAction(sem: SemState, s: Snap, o: Onto, a: OAction, objId: string, values: Record<string, string>, who = SEM_ME, vt = ''): Edit[] {
+  const out: Edit[] = []; const at = stamp(); const tt = nowFull(); vt ||= tt.slice(0, 10);
   a.rules.forEach(r => { const t = s.types.find(x => x.id === r.type); if (!t) return;
     const obj = objById(o, s, sem, objId);
     if (r.op === '修改' && obj && obj.t === t.id) a.params.forEach(pa => { const p = paramProp(t, pa.name); const to = values[pa.name];
       if (!p || p.id === t.pk || to == null || to === '' || to === obj.v[p.id]) return;
-      out.push({ id: 'e' + sem.seq++, at, who, action: a.name, t: t.id, obj: obj.id, prop: p.id, from: obj.v[p.id] || '', to, state: '生效', src: '动作' }); });
-    if (r.op !== '修改') out.push({ id: 'e' + sem.seq++, at, who, action: a.name, t: t.id, obj: values[a.params[0]?.name] || '（新对象）', prop: '—', from: '', to: r.op + '：' + Object.entries(values).map(([k, v]) => k + '=' + v).join('，'), state: '生效', src: '动作' });
+      out.push({ id: 'e' + sem.seq++, at, tt, vt, who, action: a.name, t: t.id, obj: obj.id, prop: p.id, from: obj.v[p.id] || '', to, state: '生效', src: '动作' }); });
+    if (r.op !== '修改') out.push({ id: 'e' + sem.seq++, at, tt, vt, who, action: a.name, t: t.id, obj: values[a.params[0]?.name] || '（新对象）', prop: '—', from: '', to: r.op + '：' + Object.entries(values).map(([k, v]) => k + '=' + v).join('，'), state: '生效', src: '动作' });
   });
-  sem.edits.unshift(...out); return out;
+  out.forEach(e => supersede(sem, e)); sem.edits.unshift(...out); queueWriteback(sem, s, a, out); return out;
 }
+/** 同一对象同一属性来了新编辑：旧的只标「被谁取代」，不删除（双时间：只失效不删除） */
+export function supersede(sem: SemState, e: Edit) { if (e.prop === '—') return; sem.edits.filter(x => x.obj === e.obj && x.prop === e.prop && x.state === '生效' && !x.sup).forEach(x => { x.sup = e.id; }); }
 /** 直接改一个属性（表格里改单元格） */
 export function editProp(sem: SemState, o: Onto, s: Snap, objId: string, propId: string, to: string, who = SEM_ME): Edit | null {
   const obj = objById(o, s, sem, objId); if (!obj || obj.v[propId] === to) return null;
-  const e: Edit = { id: 'e' + sem.seq++, at: stamp(), who, action: '直接修改', t: obj.t, obj: obj.id, prop: propId, from: obj.v[propId] || '', to, state: '生效', src: '表格直接改' };
-  sem.edits.unshift(e); return e;
+  const tt = nowFull();
+  const e: Edit = { id: 'e' + sem.seq++, at: stamp(), tt, vt: tt.slice(0, 10), who, action: '直接修改', t: obj.t, obj: obj.id, prop: propId, from: obj.v[propId] || '', to, state: '生效', src: '表格直接改' };
+  supersede(sem, e); sem.edits.unshift(e); return e;
 }
 /** 数据源来了新数据，改到了用户编辑过的属性：按类型的冲突策略处理 */
 export function sourceUpdate(sem: SemState, objId: string, propId: string): Edit[] {
@@ -178,34 +197,41 @@ export function sourceUpdate(sem: SemState, objId: string, propId: string): Edit
   return hit;
 }
 
-// ---------- 语义查询 → SQL ----------
-export interface Cond { prop: string; op: '=' | '≠' | '包含' | '>' | '<'; val: string }
-export interface Query { t: string; where: Cond[]; around: string; cols: string[]; limit: number }
-const q = (s: string) => "'" + s.replace(/'/g, "''") + "'";
-/** 生成下推到数据中台的 SQL：主表按映射取列，沿链接 join，过滤条件按属性映射成列表达式 */
-export function toSql(s: Snap, sem: SemState, qy: Query): { sql: string; problems: string[] } {
-  const t = s.types.find(x => x.id === qy.t); const m = sem.maps.find(x => x.t === qy.t); const problems: string[] = [];
-  if (!t || !m) return { sql: '', problems: ['这个类型还没有映射到表'] };
-  const col = (pid: string, alias = 'a', mm = m, tt = t) => { const pm = mm.props.find(p => p.prop === pid); const name = tt.props.find(p => p.id === pid)?.name || pid;
-    if (!pm?.expr) { problems.push(`「${name}」没有映射到列，只能从编辑记录里取`); return `NULL /* ${name} */`; }
-    return /^[a-z_][a-z0-9_]*$/i.test(pm.expr) ? `${alias}.${pm.expr}` : pm.expr.replace(/\b([a-z_][a-z0-9_]*)\b(?![.(])/gi, (w) => tableByName(mm.table)?.cols.some(c => c[0] === w) ? alias + '.' + w : w); };
-  const sel = (qy.cols.length ? qy.cols : [t.pk, t.title]).map(pid => `${col(pid)} AS "${t.props.find(p => p.id === pid)?.name || pid}"`);
-  let from = `${m.table} a`;
-  if (qy.around) { const lm = sem.links.find(x => x.link === qy.around); const other = lm && (lm.a === t.id ? lm.b : lm.a); const om = sem.maps.find(x => x.t === other); const ot = s.types.find(x => x.id === other);
-    if (lm && om && ot) { const on = lm.a === t.id ? lm.on : lm.on.replace(/\ba\./g, '§.').replace(/\bb\./g, 'a.').replace(/§\./g, 'b.');
-      from += `\n  JOIN ${om.table} b ON ${on || '/* 没有连接条件 */ 1 = 1'}`; sel.push(`b.${om.pk} AS "${ot.name}"`); if (!lm.on) problems.push('这条链接还没有确认连接条件'); if (lm.state === '候选') problems.push(`链接「${lm.name}」还是候选，结果可能不准`); } }
-  const w = [m.where, ...qy.where.map(c => { const e = col(c.prop); return c.op === '包含' ? `${e} LIKE ${q('%' + c.val + '%')}` : `${e} ${c.op === '≠' ? '<>' : c.op} ${/^-?\d+(\.\d+)?$/.test(c.val) ? c.val : q(c.val)}`; })].filter(Boolean);
-  return { sql: `SELECT ${sel.join(',\n       ')}\nFROM ${from}${w.length ? '\nWHERE ' + w.join('\n  AND ') : ''}\nLIMIT ${qy.limit};`, problems: [...new Set(problems)] };
+// ---------- 写回源系统：可逆才可回写，可靠投递（创新 I-10） ----------
+/** 一个属性的值能不能写回中台：只有直接映射到一列的才能（反推得出源值）；表达式、本体自有、派生、主键都不行，给出原因码 */
+export function reversible(s: Snap, sem: SemState, t: string, pid: string): { ok: boolean; code: string; why: string } {
+  const m = sem.maps.find(x => x.t === t); const ty = s.types.find(x => x.id === t);
+  if (!m || !ty) return { ok: false, code: 'NO_SOURCE', why: '类型没有数据源' };
+  if (pid === ty.pk) return { ok: false, code: 'PRIMARY_KEY', why: '主键不能改' };
+  const pm = m.props.find(x => x.prop === pid); if (!pm) return { ok: false, code: 'NO_MAPPING', why: '属性没有映射' };
+  if (pm.own === '本体') return { ok: false, code: 'ONTOLOGY_OWNED', why: '中台没有这一列，值只在本体里' };
+  if (pm.own === '派生') return { ok: false, code: 'DERIVED', why: '派生属性是算出来的' };
+  if (!pm.expr) return { ok: false, code: 'NO_COLUMN', why: '还没映射到列' };
+  if (!/^[a-z_][a-z0-9_]*$/i.test(pm.expr)) return { ok: false, code: 'NOT_REVERSIBLE', why: '表达式映射（CASE、拼接等）反推不出源值' };
+  return { ok: true, code: 'OK', why: `直接映射到 ${m.table}.${pm.expr}` };
 }
-/** 在对象存储（样本）上执行同一个查询，得到结果行；和 SQL 一起展示 */
-export function runQuery(o: Onto, s: Snap, sem: SemState, qy: Query, role = ''): { rows: Obj[]; total: number; masked: string[]; hidden: number } {
-  const t = s.types.find(x => x.id === qy.t); if (!t) return { rows: [], total: 0, masked: [], hidden: 0 };
-  let rows = objects(o, s, sem, qy.t).filter(x => qy.where.every(c => { const v = x.v[c.prop] ?? ''; const n = parseFloat(v), m = parseFloat(c.val);
-    return c.op === '=' ? v === c.val : c.op === '≠' ? v !== c.val : c.op === '包含' ? v.includes(c.val) : c.op === '>' ? n > m : n < m; }));
-  const pr = project(s, sem, role, qy.t); const before = rows.length; rows = rows.filter(pr.rowOk);
-  return { rows: rows.slice(0, qy.limit).map(r => ({ ...r, v: Object.fromEntries(Object.entries(r.v).map(([k, v]) => [k, pr.masked.includes(k) ? '***' : v])) })), total: rows.length, masked: pr.masked, hidden: before - rows.length };
+/** 动作声明了写回：编辑先落在编辑记录（以它为准），再为每条编辑记一条待发消息；不可逆的直接拒绝并写原因码 */
+export function queueWriteback(sem: SemState, s: Snap, a: OAction, eds: Edit[]) {
+  if (!sem.wb?.[a.id]) return; sem.outbox ||= [];
+  eds.filter(e => e.prop !== '—').forEach(e => { const r = reversible(s, sem, e.t, e.prop); const m = sem.maps.find(x => x.t === e.t);
+    const col = m?.props.find(x => x.prop === e.prop)?.expr || '?';
+    sem.outbox!.unshift({ id: 'ob' + sem.seq++, at: stamp(), edit: e.id, action: a.name, table: m?.table || '—', stmt: r.ok ? `UPDATE ${m!.table} SET ${col} = ${q(e.to)} WHERE ${m!.pk} = ${q(e.obj)};` : '—',
+      state: r.ok ? '待发送' : '拒绝', tries: 0, err: r.ok ? '' : r.why, code: r.ok ? undefined : r.code }); });
+}
+/** 投递一轮：待发送和失败（不到 3 次）的再发；演示里约一半的消息第一次会超时，重试就好 */
+export function deliver(sem: SemState): { ok: number; fail: number } {
+  let ok = 0, fail = 0;
+  (sem.outbox || []).filter(x => x.state === '待发送' || (x.state === '失败' && x.tries < 3)).forEach(x => { x.tries++;
+    if (x.tries === 1 && hash(x.id + x.edit) < 0.5) { x.state = '失败'; x.err = '中台写入接口超时（第 1 次），稍后自动重试'; fail++; }
+    else { x.state = '已送达'; x.err = ''; x.at = stamp(); ok++; } });
+  return { ok, fail };
 }
 
+// ---------- 语义查询 → SQL ----------
+export interface Cond { prop: string; op: '=' | '≠' | '包含' | '>' | '<'; val: string }
+/** 语义查询。asOf：按业务时间回看（双时间）；known：只用那时系统里已经记下的 */
+export interface Query { t: string; where: Cond[]; around: string; cols: string[]; limit: number; asOf?: string; known?: string }
+export const q = (s: string) => "'" + s.replace(/'/g, "''") + "'";
 // ---------- 权限投影：拒绝优先，属性拒绝时值打码，类型有条件时只留满足条件的对象 ----------
 export function project(s: Snap, sem: SemState, role: string, t: string) {
   const ps = sem.policies.filter(p => p.role === role && p.t === t); const type = s.types.find(x => x.id === t);

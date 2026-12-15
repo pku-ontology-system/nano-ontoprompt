@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react';
 import type { Onto } from '../api';
 import { useOg, type OgState } from '../store';
 import { breakingSteps, initSem, mainOf, stamp, syncMaps } from './model';
+import { appsOf, countByKind, downstream, impactGraph, recordVersion, semverOf } from './innov';
 import type { SemState } from './types';
 
 /** 取（必要时建立）某个本体的语义层；本体管理主干的版本变了，就补上新的映射 */
@@ -12,7 +13,12 @@ export function semOf(d: OgState, o: Onto): SemState {
   if (s.ver !== ver) {
     // 本体管理保存或合并了：破坏性改动生成迁移单（照 Foundry：先出新版本，选好怎么处理编辑再切换）
     const steps = s.last ? breakingSteps(s.last, main, s) : [];
-    if (steps.length) s.migs.unshift({ id: 'm' + s.seq++, at: stamp(), table: main.types.find(t => steps[0].target.startsWith(t.name))?.ds || '', title: `本体 v${ver} 的破坏性改动：${steps.map(x => x.op + ' ' + x.target).join('，')}`, steps, state: '待试运行', log: [`${stamp()} 本体管理主干升到 v${ver}，发现 ${steps.length} 处破坏性改动`], from: 'ontology' });
+    // 版本号按改动自动定（主 / 次 / 修订），波及面从影响图上算
+    const rec = s.last ? recordVersion(s, s.last, main, ver) : null;
+    const hit = s.last ? countByKind(downstream(impactGraph(s.last, s, appsOf(d.ws.apps, o.id)), semverOf(s.last, main).starts)).map(([k, n]) => `${n} 个${k}`) : [];
+    if (steps.length) s.migs.unshift({ id: 'm' + s.seq++, at: stamp(), table: main.types.find(t => steps[0].target.startsWith(t.name))?.ds || '', title: `本体 v${ver} 的破坏性改动：${steps.map(x => x.op + ' ' + x.target).join('，')}`, steps, state: '待试运行',
+      log: [`${stamp()} 本体管理主干升到 v${ver}${rec ? `（${rec.semver}，${rec.level}）` : ''}，发现 ${steps.length} 处破坏性改动${hit.length ? '；波及 ' + hit.join('、') : ''}`], from: 'ontology',
+      prev: structuredClone(s.last), semver: rec?.semver, impact: hit });
     syncMaps(s, main, ver); s.last = structuredClone(main);
   }
   return s;

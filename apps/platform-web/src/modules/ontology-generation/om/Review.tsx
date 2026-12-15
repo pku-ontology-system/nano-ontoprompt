@@ -1,7 +1,7 @@
 /* 保存、分支、提案、审阅、合并。
    保存：列出未保存的改动，分「全部 / 警告 / 错误」，有错误不能保存；会丢数据的改动要勾选确认。
    提案：准备 → 审阅 → 合并。每项改动单独批准或驳回；AI 起草的类型要先核对主键、标题、名称；主干同时改过的资源要选保留哪边。 */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button, Modal } from '../../../ui';
 import { Icon } from './icons';
 import { Pill } from '../bits';
@@ -9,6 +9,7 @@ import { useOm, ops } from './ops';
 import { aiClosure, check, conflicts, diff, KIND_CN, propName, REVIEWERS, ME, now, type Branch, type Change, type OType, type Snap } from './model';
 import { useApp } from '../../../context';
 import type { Go } from './Manager';
+import { appsOf, bump, countByKind, curSemver, downstream, impactGraph, semverOf } from '../sem/innov';
 
 /** 底部保存条：有未保存的编辑时出现 */
 export function SaveBar({ go }: { go: Go }) {
@@ -45,8 +46,13 @@ function SaveDialog({ base, work, cs, ai, own, onMain, onSave, onClose }: { base
   const nErr = res.filter(x => x.r.err.length).length; const nWarn = res.filter(x => x.r.warn.length).length;
   const lossy = res.some(x => x.r.warn.some(w => /丢失|删除/.test(w)));
   const shown = res.filter(x => tab === 'all' || (tab === 'err' ? x.r.err.length : x.r.warn.length));
+  // 自动定版本号，并在影响图上算波及面（创新 I-1）
+  const { o, ws, sem } = useOm();
+  const ver = useMemo(() => { const r = semverOf(base, work); const down = sem ? downstream(impactGraph(base, sem, appsOf(ws.apps, o.id)), r.starts) : []; return { ...r, next: r.level ? bump(sem ? curSemver(sem) : '1.0.0', r.level) : '', down }; }, [base, work, sem, ws.apps, o.id]);
   return <Modal title="保存前检查" onClose={onClose} wide>
     <div className="og-om-ttabs" role="tablist" aria-label="改动">{([['all', `全部改动（${cs.length}）`], ['warn', `警告（${nWarn}）`], ['err', `错误（${nErr}）`]] as const).map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{n}</button>)}</div>
+    {ver.level && <div className={'og-om-semver' + (ver.level === '主版本' ? ' major' : '')} aria-label="版本与波及面"><b>保存后版本 {ver.next}</b><Pill kind={ver.level === '主版本' ? 'bad' : ver.level === '次版本' ? 'info' : 'gray'}>{ver.level}</Pill><span className="sub">{ver.reasons.slice(0, 3).join('；')}</span>
+      {ver.down.length > 0 && <div className="og-om-hit">波及：{countByKind(ver.down).map(([k, n]) => `${n} 个${k}`).join('、')}<span className="sub">（{ver.down.filter(d => d.kind === '部件' || d.kind === '指标' || d.kind === 'AI 工具').slice(0, 4).map(d => d.name).join('、')}{ver.down.length > 4 ? ' 等' : ''}）</span></div>}</div>}
     <ul className="og-om-chgs">{shown.map(({ c }) => <ChangeRow key={c.key} c={c} snap={c.op === '删除' ? base : work} ai={ai.includes(c.key)} dep={!own.includes(c.key)} />)}</ul>
     {nErr > 0 && <p className="og-om-msg err"><Icon name="CircleX" size={14} />有 {nErr} 处错误，改好后才能保存。</p>}
     {nErr === 0 && lossy && <label className="og-om-check og-om-ack"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />我知道这些改动会删掉已有的数据或用户编辑</label>}

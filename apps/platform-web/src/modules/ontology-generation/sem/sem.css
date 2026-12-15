@@ -59,3 +59,43 @@
 .og-sem-qb select { width: 100%; }
 .og-sem-cond { flex-wrap: wrap; }
 .og-sem-cond input { width: 96px; }
+/* 创新点：比 Foundry 多做的十件事、置信度走势、查询计划、影响图、时间线、影子对比、扇出、问数三步 */
+.og-sem-innov { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.og-sem-innov button { text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 10px; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+.og-sem-innov button:hover { border-color: var(--brand); }
+.og-sem-innov b { font-size: 13px; }
+.og-sem-innov span { font-size: 12px; color: var(--sub); line-height: 1.45; }
+.og-sem-spark { display: block; overflow: visible; }
+.og-sem-spark polyline { fill: none; stroke: var(--brand); stroke-width: 1.6; }
+.og-sem-spark polyline.bad { stroke: #d1453b; }
+.og-sem-spark line.min { stroke: #b26a00; stroke-dasharray: 3 2; stroke-width: 1; }
+.og-sem-links .og-sem-expr { min-width: 120px; }
+.og-sem-alerts { margin-bottom: 8px; }
+.og-sem-plan { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; margin: 6px 0 10px; }
+.og-sem-pstep { display: flex; align-items: center; gap: 4px; }
+.og-sem-pnode { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: #fff; display: flex; flex-direction: column; gap: 2px; max-width: 240px; font-size: 12px; }
+.og-sem-pnode b { font-size: 12px; color: var(--brand); }
+.og-sem-pnode span { color: var(--ink2); }
+.og-sem-pnode.warn { border-color: #e7a19b; background: #fdf0ee; }
+.og-sem-pnode.warn b { color: #c0392b; }
+.og-sem-hit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.og-sem-impact { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.og-sem-impact > div { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.og-sem-impact h4 { margin: 0 0 4px; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+.og-sem-impact h4 em { font-style: normal; color: var(--mute); font-weight: 400; }
+.og-sem-impact ul { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.7; }
+.og-sem-asof td.diff, .og-sem-shadow tr.diff td { background: #fff4e0; font-weight: 600; }
+.og-sem-rev { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 2px 0; flex-wrap: wrap; }
+.og-sem-fan { border-color: #e7a19b; }
+.og-sem-three { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 10px; margin: 8px 0; }
+.og-sem-three h4 { margin: 0 0 4px; font-size: 13px; }
+.og-sem-three .og-sem-sql { max-height: 200px; }
+.og-sem-notes { margin: 0; padding-left: 16px; font-size: 13px; line-height: 1.7; }
+.og-sem-notes li.bad { color: #c0392b; }
+.og-sem-examples { margin: 4px 0 8px; }
+.og-sem-examples button { cursor: pointer; font: inherit; font-size: 12px; }
+.og-sem-agg { max-width: 420px; }
+.og-sem-qb { grid-template-columns: 150px minmax(0, 1fr) 180px 160px 150px; }
+.og-sem-qb input[type=date] { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
+@media (max-width: 1100px) { .og-sem-innov { grid-template-columns: repeat(2, 1fr); } .og-sem-three { grid-template-columns: 1fr; } }
+.og-sem .og-om-list-h h2, .og-sem .og-om-list-h h3 { white-space: nowrap; }

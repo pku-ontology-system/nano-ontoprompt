@@ -15,6 +15,7 @@ import { TypePage } from './TypePage';
 import { LinkPage, ActionPage, SimplePage } from './ResPages';
 import { ProposalPage, Proposals, SaveBar, BranchDialog } from './Review';
 import { NewDialog, type NewKind } from './Wizards';
+import { appsOf, designLint, usedTypes } from '../sem/innov';
 import './om.css';
 
 export type Go = (om: string, extra?: Record<string, string>) => void;
@@ -22,7 +23,7 @@ const NAV: [string, string, string][] = [['home', '发现', 'Compass'], ['propos
 const RES: [Kind | 'props', string, string][] = [['types', '对象类型', 'Box'], ['props', '属性', 'List'], ['shared', '共享属性', 'Globe'], ['links', '链接类型', 'ArrowLeftRight'], ['actions', '动作类型', 'Zap'], ['groups', '分组', 'LayoutGrid'], ['ifaces', '接口', 'Waypoints'], ['vtypes', '值类型', 'Brackets']];
 
 /** 健康问题和可以清理的资源 */
-export function health(s: Snap) {
+export function health(s: Snap, used?: Set<string>) {
   const issues: { level: 'bad' | 'warn'; text: string; to: string }[] = [];
   s.types.forEach(t => {
     if (t.origin === 'AI 起草' && !t.checked) issues.push({ level: 'bad', text: `「${t.name}」是 AI 起草的，主键、标题、名称还没人核对`, to: 't:' + t.id });
@@ -34,18 +35,21 @@ export function health(s: Snap) {
   s.shared.filter(x => !s.types.some(t => t.props.some(p => p.shared === x.id))).forEach(x => clean.push({ text: `共享属性「${x.name}」没有属性在用`, to: 'shared' }));
   s.vtypes.filter(x => !s.types.some(t => t.props.some(p => p.vt === x.id))).forEach(x => clean.push({ text: `值类型「${x.name}」没有属性在用`, to: 'vtypes' }));
   s.groups.filter(g => !g.types.length).forEach(g => clean.push({ text: `分组「${g.name}」是空的`, to: 'groups' }));
+  // 设计规范检查（创新 I-6）：把 Foundry 文档里的反模式变成自动规则
+  const lint = designLint(s, used); issues.push(...lint.issues); clean.push(...lint.clean);
   return { issues, clean };
 }
 
 export default function Manager() {
   const app = useApp();
-  const { o, m, b, s, edit, ws } = useOm();
+  const { o, m, b, s, edit, ws, sem } = useOm();
   const page = app.params.get('om') || 'home';
   const go: Go = (om, extra = {}) => app.query({ om, ...extra });
   const [newKind, setNewKind] = useState<NewKind | null>(null);
   const [askBranch, setAskBranch] = useState<null | (() => void)>(null);
   const wsPages = useMemo(() => Object.values(ws.apps).filter(a => a.ontology_id === o.id).map(a => a.title), [ws.apps, o.id]);
-  const h = health(s);
+  const used = useMemo(() => usedTypes(sem, appsOf(ws.apps, o.id)), [sem, ws.apps, o.id]);
+  const h = health(s, used);
 
   // 记住最近看过的对象类型
   useEffect(() => { if (page.startsWith('t:')) { const id = page.slice(2); if (m.recent[0] !== id && s.types.some(t => t.id === id)) edit(x => { x.recent = [id, ...x.recent.filter(r => r !== id)].slice(0, 6); }); } }, [page]);

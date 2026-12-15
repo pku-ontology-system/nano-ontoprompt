@@ -19,7 +19,7 @@ export function useOm() {
     if ((target.ver || 1) !== ver && onto) syncOnto(onto, target.main, target.hist.find(h => /^(保存|合并)/.test(h.text))?.text.replace(/，?主干升到 v\d+/, '') || '主干有改动');
   }), [mutate, o.id]);
   const b = branchOf(m);
-  return { o, m, b, s: viewSnap(m), edit, ws: state.ws };
+  return { o, m, b, s: viewSnap(m), edit, ws: state.ws, sem: state.sem?.[o.id] };
 }
 
 export const ops = {
