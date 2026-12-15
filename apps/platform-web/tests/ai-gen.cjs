@@ -12,7 +12,11 @@ const seed=async(fn,arg)=>{await p.evaluate(fn,arg);await p.reload();await p.loc
 const test=async(name,fn)=>{const before=errors.length;try{await fn();assert.deepEqual(errors.slice(before),[],'页面报错');checks.push({name,status:'PASS'});console.log('PASS',name);}catch(e){const file='ai-gen-failure-'+checks.length+'.png';await p.screenshot({path:path.join(OUT,file)}).catch(()=>{});checks.push({name,status:'FAIL',error:String(e).slice(0,500),screenshot:file});console.log('FAIL',name,String(e).slice(0,350));}};
 await p.goto(BASE);await p.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
 // 开发服务器直接按源码路径加载模块，纯函数在页面里跑
-const pipe=fn=>p.evaluate(async src=>{const m=await import('/src/modules/ontology-generation/ai/pipeline.ts');const d=await import('/src/modules/ontology-generation/data.ts');const T=[...d.SOURCES.flatMap(s=>s.tables),...d.CATALOG.flatMap(c=>c.tablesDef||[])];const tb=n=>T.find(t=>t.name===n);return (0,eval)('('+src+')')(m,d,T,tb);},fn.toString());
+// 纯函数直接在 Node 里跑：用 rolldown 把源码打包成 CJS（不依赖开发服务器，CI 用的生产预览也能测）
+const SRC=path.resolve(__dirname,'../src/modules/ontology-generation');const TMP=path.resolve(__dirname,'../.cache/ai-gen-mod');
+const bundle=async(entry,name)=>{const {build}=require('rolldown');await build({input:path.join(SRC,entry),output:{file:path.join(TMP,name+'.cjs'),format:'cjs'},logLevel:'silent'});return require(path.join(TMP,name+'.cjs'));};
+let M,D,OM;const mods=async()=>{if(!M){M=await bundle('ai/pipeline.ts','pipeline');D=await bundle('data.ts','data');OM=await bundle('om/model.ts','om');}};
+const pipe=async fn=>{await mods();const T=[...D.SOURCES.flatMap(s=>s.tables),...D.CATALOG.flatMap(c=>c.tablesDef||[])];const tb=n=>T.find(t=>t.name===n);return JSON.parse(JSON.stringify(fn(M,D,T,tb)));};
 await test('流水线：画像和主键（声明主键核对唯一，时序表找出组合键）',async()=>{const r=await pipe((m,d,T,tb)=>({eq:m.detectPk(tb('dwd_equipment')),ts:m.detectPk(tb('ods_sensor_reading')),st:m.detectPk(tb('dwd_equip_status')),prof:m.profile(tb('dwd_work_order'))}));
   assert.deepEqual(r.eq.cols,['equip_id']);assert.equal(r.eq.how,'声明主键');assert.match(r.eq.why,/去重率 100%/);assert.deepEqual(r.ts.cols,['ts','equip_id']);assert.equal(r.ts.how,'组合键');assert.deepEqual(r.st.cols,['equip_id','effective_at']);
   const wo=r.prof.find(c=>c.col==='wo_id'),ty=r.prof.find(c=>c.col==='type'),as=r.prof.find(c=>c.col==='assignee');assert.equal(wo.ratio,1);assert.equal(ty.tag,'类别');assert.equal(as.tag,'键');assert.ok(as.distinct<=120,'处理人的去重数不超过人员数');});
@@ -37,8 +41,9 @@ await test('本体管理：AI 一键填写给出依据（主键去重率、标�
   const ev=dlg.getByRole('note',{name:'AI 填写的依据'});await expect(ev).toBeVisible();await expect(dlg.getByLabel('名称',{exact:true})).toHaveValue('设备');await expect(ev).toContainText('术语复用');await expect(ev).toContainText('去重率 100%');await expect(ev).toContainText('标题候选');await expect(ev).toContainText('已有类型叫「设备」');
   await dlg.getByRole('button',{name:'下一步'}).click();await expect(dlg.getByLabel(/^标题/)).toHaveValue(await dlg.getByLabel(/^标题/).locator('option',{hasText:'设备名称'}).getAttribute('value'));await dlg.getByRole('button',{name:'取消'}).click();});
 await test('本体管理：AI 推荐的关系显示打分、3 次判断和置信度，判断不一致的标「需要人看」排在前面',async()=>{await go(om());// 演示本体里工单没有「处理人」属性：先补上这一列，再去掉工单 → 人员的关系，看 AI 能不能找回来
-  await seed(async k=>{const m=await import('/src/modules/ontology-generation/om/model.ts');const s=JSON.parse(localStorage.getItem(k));s.ontos[0].links['wo>staff:指派给']='rejected';const om=m.fresh(s.ontos[0]);
-    om.main.types.find(t=>t.id==='wo').props.push({id:'p9',name:'处理人',api:'assignee',base:'文本',col:'assignee',status:'启用',vis:'普通',desc:'',unit:'',vt:null,shared:null,method:'画像规则',sample:'U-1127'});s.om={o1:om};localStorage.setItem(k,JSON.stringify(s));},KEY);
+  await mods();const cur=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),KEY);cur.ontos[0].links['wo>staff:指派给']='rejected';const omo=OM.fresh(cur.ontos[0]);
+  omo.main.types.find(t=>t.id==='wo').props.push({id:'p9',name:'处理人',api:'assignee',base:'文本',col:'assignee',status:'启用',vis:'普通',desc:'',unit:'',vt:null,shared:null,method:'画像规则',sample:'U-1127'});
+  await seed(({k,om})=>{const s=JSON.parse(localStorage.getItem(k));s.ontos[0].links['wo>staff:指派给']='rejected';s.om={o1:om};localStorage.setItem(k,JSON.stringify(s));},{k:KEY,om:omo});
   await p.locator('.og-om-top').getByRole('button',{name:/新建/}).click();await p.getByRole('menuitem',{name:/^链接类型/}).click();const h=p.locator('dialog[open] .og-om-hints');await expect(h).toBeVisible();
   const first=h.locator('li').first();await expect(first).toContainText('需要人看');await expect(first).toContainText('包含率');await expect(first).toContainText('基数比');await expect(first).toContainText('列名相似度');await expect(first).toContainText('2/3 同意');await expect(first).toContainText('置信度');
   await first.getByRole('button',{name:'采用后修改'}).click();await p.locator('dialog[open]').getByRole('button',{name:'下一步'}).click();await p.locator('dialog[open]').getByRole('button',{name:'创建'}).click();
