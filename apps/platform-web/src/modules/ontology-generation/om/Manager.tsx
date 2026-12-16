@@ -13,7 +13,8 @@ import { useOm, ops } from './ops';
 import { count, dependents, diff, KIND_CN, tName, type Kind, type OType, type Snap } from './model';
 import { TypePage } from './TypePage';
 import { LinkPage, ActionPage, SimplePage } from './ResPages';
-import { ProposalPage, Proposals, SaveBar, BranchDialog } from './Review';
+import { SaveBar, BranchDialog } from './Review';
+import { BranchBar, ProposalList, ProposalNav, ProposalView } from './Proposal';
 import { NewDialog, type NewKind } from './Wizards';
 import { appsOf, designLint, usedTypes } from '../sem/innov';
 import './om.css';
@@ -63,8 +64,8 @@ export default function Manager() {
   if (page.startsWith('t:')) body = <TypePage id={page.slice(2)} go={go} wsPages={wsPages} onNew={startNew} needBranch={needBranch} />;
   else if (page.startsWith('l:')) body = <LinkPage id={page.slice(2)} go={go} needBranch={needBranch} />;
   else if (page.startsWith('a:')) body = <ActionPage id={page.slice(2)} go={go} needBranch={needBranch} />;
-  else if (page.startsWith('p:')) body = <ProposalPage id={page.slice(2)} go={go} />;
-  else if (page === 'proposals') body = <Proposals go={go} />;
+  else if (page.startsWith('p:')) body = <ProposalView id={page.slice(2)} go={go} />;
+  else if (page === 'proposals') body = <ProposalList go={go} />;
   else if (page === 'history') body = <History />;
   else if (page === 'health') body = <Health h={h} go={go} />;
   else if (['types', 'props', 'shared', 'links', 'actions', 'groups', 'ifaces', 'vtypes'].includes(page)) body = <ResList kind={page as Kind | 'props'} go={go} onNew={startNew} needBranch={needBranch} />;
@@ -80,20 +81,21 @@ export default function Manager() {
         <NewMenu onPick={startNew} />
       </div>
       <div className="og-om-body">
-        <nav className="og-om-nav" aria-label="本体管理导航">
+        {page.startsWith('p:') ? <nav className="og-om-nav og-pr-nav" aria-label="提案导航"><ProposalNav id={page.slice(2)} go={go} /></nav> : <nav className="og-om-nav" aria-label="本体管理导航">
           {NAV.map(([k, n, i]) => <button key={k} type="button" className={page === k || (k === 'proposals' && page.startsWith('p:')) ? 'on' : ''} onClick={() => go(k)}><Icon name={i} size={15} /><span>{n}</span>{k === 'proposals' && m.branches.some(x => x.state === 'review') && <em className="og-om-badge">{m.branches.filter(x => x.state === 'review').length}</em>}</button>)}
           <div className="og-om-navh">资源</div>
           {RES.map(([k, n, i]) => <button key={k} type="button" className={page === k || (k === 'types' && page.startsWith('t:')) || (k === 'links' && page.startsWith('l:')) || (k === 'actions' && page.startsWith('a:')) ? 'on' : ''} onClick={() => go(k)}><Icon name={i} size={15} /><span>{n}</span><i className="num">{counts[k]}</i></button>)}
           <div className="og-om-navsep" />
           <button type="button" className={page === 'health' ? 'on' : ''} onClick={() => go('health')}><Icon name="Activity" size={15} /><span>健康问题</span>{h.issues.length > 0 && <i className="num og-om-warn">{h.issues.length}</i>}</button>
           <button type="button" className={page === 'health' ? '' : ''} onClick={() => go('health', { sec: 'clean' })}><Icon name="Sparkles" size={15} /><span>清理</span>{h.clean.length > 0 && <i className="num">{h.clean.length}</i>}</button>
-        </nav>
+        </nav>}
         <div className="og-om-main">
-          <BranchBanner go={go} onBranch={() => setAskBranch(() => () => undefined)} />
+          <BranchBanner go={go} page0={page} onBranch={() => setAskBranch(() => () => undefined)} />
           {body}
         </div>
       </div>
       <SaveBar go={go} />
+      <BranchBar go={go} onNewBranch={() => setAskBranch(() => () => undefined)} menu={<BranchMenu go={go} up onNewBranch={() => setAskBranch(() => () => undefined)} />} />
     </section>
     {askBranch && <BranchDialog onClose={() => setAskBranch(null)} onDone={name => { edit(x => { ops.branch(x, name); }); const then = askBranch; setAskBranch(null); setTimeout(then, 0); }} />}
     {newKind && <NewDialog kind={newKind} onClose={() => setNewKind(null)} go={go} />}
@@ -101,12 +103,13 @@ export default function Manager() {
 }
 
 /** B 分支提示条 */
-function BranchBanner({ go, onBranch }: { go: Go; onBranch: () => void }) {
+function BranchBanner({ go, onBranch, page0 }: { go: Go; onBranch: () => void; page0: string }) {
   const { m, b } = useOm();
-  if (!b) return <div className="og-om-banner main"><Icon name="ShieldCheck" size={15} /><span>你在<b>主干（Main）v{m.ver || 1}</b>上，这是大家在用的版本。手动的改动检查后直接保存；<b>AI 生成的改动保存时会转成提案</b>，审阅通过才生效。要多人审阅的大改动，可以新建分支。</span><Button onClick={onBranch}>新建分支</Button></div>;
+  if (!b || page0.startsWith('p:')) return null; void onBranch;
   const saved = diff(b.base, b.snap).length;
   if (b.state === 'review') return <div className="og-om-banner review"><Icon name="GitPullRequest" size={15} /><span>分支「{b.name}」的提案正在审阅，审阅期间不能编辑。</span><Button onClick={() => go('p:' + b.id)}>去审阅</Button></div>;
-  return <div className="og-om-banner"><Icon name="GitBranch" size={15} /><span>你在分支<b>「{b.name}」</b>上{b.ai ? '（AI 起草）' : ''}，已保存 {saved} 处改动。主干在合并前不受影响。</span>
+  const behind = diff(b.base, m.main).length;
+  return <div className="og-om-banner"><Icon name="GitBranch" size={15} /><span>你在分支<b>「{b.name}」</b>上{b.ai ? '（AI 起草）' : ''}，已保存 {saved} 处改动。主干在合并前不受影响。{behind > 0 && <b> 主干在你开分支后又有 {behind} 处改动，可以在提案页「从主干更新」。</b>}</span>
     <Button onClick={() => go('p:' + b.id)} disabled={!saved}>发提案</Button></div>;
 }
 
@@ -134,12 +137,12 @@ function useOutside(open: boolean, close: () => void) {
 }
 
 /** B 分支切换 */
-function BranchMenu({ go, onNewBranch }: { go: Go; onNewBranch: () => void }) {
+function BranchMenu({ go, onNewBranch, up }: { go: Go; onNewBranch: () => void; up?: boolean }) {
   const { m, b, edit } = useOm(); const [open, setOpen] = useState(false); const ref = useOutside(open, () => setOpen(false));
   const live = m.branches.filter(x => x.state === 'open' || x.state === 'review');
   return <div className="og-om-menu" ref={ref}>
     <button type="button" className="og-om-tbtn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="GitBranch" size={15} />{b ? b.name : 'Main · v' + (m.ver || 1)}<Icon name="ChevronDown" size={14} /></button>
-    {open && <div className="og-om-pop right" role="menu">
+    {open && <div className={'og-om-pop right' + (up ? ' up' : '')} role="menu">
       <button type="button" role="menuitem" onClick={() => { edit(x => { x.cur = 'main'; }); setOpen(false); }}><Icon name="ShieldCheck" size={14} /><span>Main（主干）· v{m.ver || 1}</span>{!b && <Icon name="Check" size={14} />}</button>
       {live.map(x => <button key={x.id} type="button" role="menuitem" onClick={() => { edit(y => { y.cur = x.id; }); setOpen(false); }}><Icon name="GitBranch" size={14} /><span>{x.name}</span><em>{x.state === 'review' ? '审阅中' : x.ai ? 'AI 起草' : ''}</em>{b?.id === x.id && <Icon name="Check" size={14} />}</button>)}
       <div className="og-om-popsep" />
@@ -190,7 +193,7 @@ function Discover({ go, wsPages }: { go: Go; wsPages: string[] }) {
     ['同一个概念同一口径', '共享属性：多个类型共用一个定义', s.shared.length + ' 个共享属性', 'shared'], ['和谁有关系', '链接类型：两头是谁，两个方向各叫什么', s.links.length + ' 个链接类型', 'links'],
     ['能对它做什么', '动作类型：输入什么，改哪些对象', s.actions.length + ' 个动作类型', 'actions'], ['几类东西的共同样子', '接口：规定必须有哪些属性', s.ifaces.length + ' 个接口', 'ifaces']];
   return <div className="og-om-disc">
-    <Sec title="语义层：把表里的列名和数字说成业务的话" n={8} onAll={() => go('types')}><div className="og-om-sem">{SEM.map(([a, b, c, to], i) => <button key={a} type="button" onClick={() => go(to)}><b><i>{i + 1}</i>{a}</b><small>{b}</small><em>{c}</em></button>)}</div></Sec>
+    <Sec title="用业务的话描述数据：名称、特征、格式、规则、关系、操作" n={8} onAll={() => go('types')}><div className="og-om-sem">{SEM.map(([a, b, c, to], i) => <button key={a} type="button" onClick={() => go(to)}><b><i>{i + 1}</i>{a}</b><small>{b}</small><em>{c}</em></button>)}</div></Sec>
     <Sec title="最近看过的对象类型" n={recent.length} onAll={() => go('types')}>{recent.length ? <div className="og-om-cards">{recent.map(t => <TypeCard key={t.id} t={t} go={go} deps={deps(t.id)} />)}</div> : <p className="sub">还没有看过对象类型。</p>}</Sec>
     <Sec title="收藏的对象类型" n={fav.length} onAll={() => go('types')}>{fav.length ? <div className="og-om-cards">{fav.map(t => <TypeCard key={t.id} t={t} go={go} deps={deps(t.id)} star />)}</div> : <p className="sub">在对象类型页点星标收藏。</p>}</Sec>
     <Sec title="分组" n={s.groups.length} onAll={() => go('groups')}><div className="og-om-cards">{s.groups.map(g => <div key={g.id} className="og-om-gcard"><div className="og-om-gcard-h"><i style={{ background: g.color }} /><b>{g.name}</b><em>{g.types.length} 个类型</em></div>

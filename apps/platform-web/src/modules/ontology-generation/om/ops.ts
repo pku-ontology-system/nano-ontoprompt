@@ -4,7 +4,7 @@
 import { useCallback, useMemo } from 'react';
 import { useOg } from '../store';
 import { semOf } from '../sem/use';
-import { aiClosure, apply, branchOf, clone, conflicts, diff, check, fresh, merge, now, syncOnto, viewSnap, ME, type Branch, type OmOnto, type Snap } from './model';
+import { aiClosure, apply, type Change, branchOf, clone, conflicts, diff, check, fresh, merge, now, syncOnto, viewSnap, ME, type Branch, type OmOnto, type Snap } from './model';
 
 export function useOm() {
   const { state, mutate, onto } = useOg();
@@ -79,6 +79,21 @@ export const ops = {
     m.main = merge(m, b); b.state = 'merged'; m.cur = 'main'; m.ver = (m.ver || 1) + 1;
     m.hist.unshift({ at: now(), who: ME, text: `合并提案「${b.prop?.title || b.name}」：${n} 处改动进入主干，主干升到 v${m.ver}`, branch: b.name });
     return true;
+  },
+  /** 从主干更新（照 git rebase）：分支上的改动重新套到最新的主干上；和主干改了同一资源时不更新，返回冲突 */
+  rebase(m: OmOnto, b: Branch): true | string[] {
+    const cf = conflicts(m, b); if (cf.length) return cf;
+    const mine = diff(b.base, b.snap); const pending = diff(b.snap, b.work);
+    b.base = clone(m.main); b.snap = apply(b.base, mine); b.work = apply(b.snap, pending);
+    m.hist.unshift({ at: now(), who: ME, text: `从主干 v${m.ver || 1} 更新分支「${b.name}」，${mine.length} 处改动重新套上`, branch: b.name });
+    return true;
+  },
+  /** 从分支上撤销一项已保存的改动 */
+  revert(m: OmOnto, b: Branch, key: string) {
+    const c = diff(b.base, b.snap).find(x => x.key === key); if (!c || b.state !== 'open') return;
+    const inv: Change = { ...c, op: c.op === '新建' ? '删除' : c.op === '删除' ? '新建' : '修改', before: c.after, after: c.before };
+    b.snap = apply(b.snap, [inv]); b.work = apply(b.work, [inv]);
+    m.hist.unshift({ at: now(), who: ME, text: `撤销分支上的改动：${c.op}「${c.name}」`, branch: b.name });
   },
   close(m: OmOnto, b: Branch) { b.state = 'closed'; if (m.cur === b.id) m.cur = 'main'; m.hist.unshift({ at: now(), who: ME, text: `关闭分支「${b.name}」`, branch: b.name }); },
 };

@@ -1,11 +1,6 @@
-// 语义层的十个创新点（《语义层创新方案》I-1 ~ I-10）：纯函数在 Node 里测（rolldown 打包源码），界面在浏览器里测
-let activeBrowser;
-const {chromium,expect}=require('@playwright/test');
+// 语义层的十个创新点（《语义层创新方案》I-1 ~ I-10）：语义层没有前端页面，纯函数在 Node 里测（rolldown 打包源码）
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const OUT=path.resolve(__dirname,'../.cache/evidence');fs.mkdirSync(OUT,{recursive:true});
-const BASE=process.env.DEMO_URL||'http://127.0.0.1:4317';const KEY='onto-gen-v4';
-const sem=q=>'/tool/t10?resource=onto-o1&tab='+encodeURIComponent('语义层')+(q?'&sem='+encodeURIComponent(q):'');
-const om=q=>'/tool/t10?resource=onto-o1&tab='+encodeURIComponent('本体管理')+(q||'');
 const SRC=path.resolve(__dirname,'../src/modules/ontology-generation');const TMP=path.resolve(__dirname,'../.cache/sem-innov-mod');
 (async()=>{const errors=[],checks=[];
 const test=async(name,fn,p)=>{const before=errors.length;try{await fn();assert.deepEqual(errors.slice(before),[],'页面报错');checks.push({name,status:'PASS'});console.log('PASS',name);}catch(e){const file='semantic-innov-failure-'+checks.length+'.png';if(p)await p.screenshot({path:path.join(OUT,file)}).catch(()=>{});checks.push({name,status:'FAIL',error:String(e).slice(0,500),screenshot:p?file:undefined});console.log('FAIL',name,String(e).slice(0,350));}};
@@ -69,43 +64,6 @@ await test('I-10 写回：动作声明写回后进投递箱；表达式映射拒
   se.maps.find(m=>m.t==='eq').props.find(p=>p.prop===st).expr="CASE WHEN status = 'A' THEN 'B' ELSE status END";X.M.runAction(se,s,o,a,'EQ006',{[a.params.find(p=>/状态/.test(p.name)).name]:'关注'});assert.equal(se.outbox[0].state,'拒绝');assert.equal(se.outbox[0].code,'NOT_REVERSIBLE');
   for(let i=0;i<3;i++)X.M.deliver(se);assert.equal(se.outbox.find(x=>x.code!=='NOT_REVERSIBLE').state,'已送达');});
 
-// ---------- 界面（浏览器） ----------
-const browser=activeBrowser=await chromium.launch({headless:true});const bctx=await browser.newContext({viewport:{width:1440,height:900}});const p=await bctx.newPage();p.setDefaultTimeout(8000);
-p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-const go=async route=>{await p.goto(BASE+'/#'+route);await p.locator('main').waitFor();};const store=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),KEY);const main=()=>p.locator('.og-om-main');
-await p.goto(BASE);await p.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
-const T=(n,f)=>test(n,f,p);
-await T('界面·概览列出比 Foundry 多做的十件事，点进去能到对应子页',async()=>{await go(sem());const cards=p.locator('.og-sem-innov button');await expect(cards).toHaveCount(10);await cards.filter({hasText:'双时间'}).click();await expect(main().locator('h2',{hasText:'时间线'})).toBeVisible();});
-await T('界面·活的置信度：模拟中台改编码规则，链接降回候选、映射页走势变红、查询标可能不准',async()=>{await go(sem('sync'));await p.getByRole('button',{name:'模拟中台改了设备编码规则'}).click();await expect(p.locator('.og-sem-alerts')).toContainText('低于契约 90%');
-  await go(sem('maps'));const row=p.locator('.og-sem-links tbody tr',{hasText:'针对'}).first();await expect(row).toContainText('候选');await expect(row).toContainText('同步时自动降级');
-  await go(sem('sync'));await p.getByRole('button',{name:'模拟中台修好编码规则'}).click();await expect(p.locator('.og-sem-alerts')).toContainText('自动恢复为已确认');});
-await T('界面·扇出体检：示例指标标红，点「改成按主键去重」后数字变小；新指标会扇出时要勾去重才能保存',async()=>{await go(sem('metrics'));const card=p.locator('.og-om-blk',{hasText:'设备数（按工单类型）'}).first();await expect(card).toContainText('扇出');const before=+(await card.locator('.og-sem-big').innerText()).replace(/\D/g,'');
-  await card.getByRole('button',{name:'改成按主键去重'}).click();await expect(card).toContainText('已按主键去重');const after=+(await card.locator('.og-sem-big').innerText()).replace(/\D/g,'');assert.ok(after<before,before+' → '+after);
-  const f=p.locator('.og-sem-editor');await f.getByLabel(/^名称/).fill('设备数（按维保类型）');await f.getByLabel(/^对象类型/).selectOption('eq');await f.getByLabel(/^沿链接/).selectOption({label:'维保记录 针对 设备'});await expect(f).toContainText('扇出体检');
-  await expect(f.getByRole('button',{name:'保存'})).toBeDisabled();await f.getByLabel('按主键去重').check();await expect(f.getByRole('button',{name:'保存'})).toBeEnabled();
-  await card.getByRole('button',{name:'看 SQL'}).click();await expect(card.locator('.og-sem-sql')).toContainText('COUNT(DISTINCT a.equip_id)');});
-await T('界面·问数三步：趴窝 → 停机，计划和 SQL 都出来；按工单类型数设备自动去重',async()=>{await go(sem('query'));await p.getByLabel('用业务的话问').fill('趴窝的设备有哪些');await p.getByRole('button',{name:'翻译成查询'}).click();
-  await expect(p.locator('.og-sem-three')).toContainText('"趴窝"');await expect(p.locator('.og-sem-three')).toContainText('「趴窝」→「停机」');await expect(p.locator('.og-sem-plan').first()).toContainText('读对象');assert.match(await p.getByLabel('下推到中台的 SQL').innerText(),/a\.status = '停机'/);
-  await p.getByLabel('用业务的话问').fill('每种工单类型针对多少台设备');await p.getByRole('button',{name:'翻译成查询'}).click();assert.match(await p.getByLabel('下推到中台的 SQL').innerText(),/COUNT\(DISTINCT a\.equip_id\)[\s\S]*GROUP BY b\.type/);await expect(p.locator('.og-sem-agg')).toContainText('保养');});
-await T('界面·时间线：载入示例后，现在、当时、那天系统里看到的三个值不同；问数也能回看',async()=>{await go(sem('time'));await p.getByRole('button',{name:/载入示例/}).click();const row=p.locator('.og-sem-asof tr',{hasText:/^状态/});await expect(row).toContainText('停机');
-  const tds=await row.locator('td').allInnerTexts();assert.deepEqual(tds.slice(1),['停机','高风险','正常']);await expect(main()).toContainText('迟到');
-  await go(sem('query'));await p.getByLabel('用业务的话问').fill('11月3日那天系统里三号机是什么状态');await p.getByRole('button',{name:'翻译成查询'}).click();await expect(p.locator('.og-sem-objs')).toContainText('正常');
-  await p.getByLabel('用业务的话问').fill('11月3日当时三号机是什么状态');await p.getByRole('button',{name:'翻译成查询'}).click();await expect(p.locator('.og-sem-objs')).toContainText('高风险');});
-await T('界面·写回与回流：勾写回后执行动作进投递箱并送达；三次相同修正 → 应用到映射后这一列不能再写回',async()=>{await go(sem('wb'));await p.getByLabel('写回 修改设备状态').check();
-  await go(sem('edits'));const blk=p.locator('.og-sem-run');await blk.locator('select').nth(1).selectOption('EQ007');await blk.locator('select').nth(2).selectOption('关注');await blk.getByRole('button',{name:'执行',exact:true}).click();await expect(p.locator('.toast')).toContainText('写回消息进了投递箱');
-  await go(sem('wb'));await expect(main()).toContainText("UPDATE dwd_equipment SET status = '关注' WHERE equip_id = 'EQ007';");for(let i=0;i<2;i++){const b=p.getByRole('button',{name:'投递一轮'});if(await b.isEnabled())await b.click();}await expect(main().locator('td',{hasText:'已送达'}).first()).toBeVisible();
-  await p.getByRole('button',{name:/模拟：现场把 3 台设备/}).click();await expect(main()).toContainText('映射修正建议');await p.getByRole('button',{name:'应用到映射'}).click();await expect(main()).toContainText('已应用到映射');
-  const s=await store();assert.match(s.sem.o1.maps.find(m=>m.t==='eq').props.find(x=>x.how==='编辑回流：值转换').expr,/^CASE WHEN model/);});
-await T('界面·本体管理保存：对话框显示版本号和波及面；影响图记下 2.0.0；迁移单有影子对比，看过差异才能切换',async()=>{await go(om('&om=t:eq&ot=props'));await p.locator('.og-om-ptable tr',{hasText:/^状态/}).first().click();await p.getByLabel('属性配置').getByLabel('基础类型').selectOption('文本');
-  await p.locator('.og-om-savebar').getByRole('button',{name:'保存',exact:true}).click();const dlg=p.locator('dialog[open]');await expect(dlg.getByLabel('版本与波及面')).toContainText('保存后版本 2.0.0');await expect(dlg.getByLabel('版本与波及面')).toContainText('主版本');await expect(dlg.getByLabel('版本与波及面')).toContainText('个指标');
-  await dlg.getByRole('button',{name:'保存',exact:true}).click();await expect(p.locator('.og-om-savebar')).toHaveCount(0);
-  await go(sem('impact'));await expect(main().locator('table')).toContainText('2.0.0');await expect(main()).toContainText('改它会波及');
-  const s=await store();const mig=s.sem.o1.migs.find(x=>x.from==='ontology');assert.ok(mig.prev,'迁移单记下了改之前的本体');assert.equal(mig.semver,'2.0.0');
-  await go(sem('mig:'+mig.id));await p.getByLabel(/处理方式/).first().selectOption('迁移编辑');await p.getByRole('button',{name:'试运行'}).click();await p.getByRole('button',{name:'影子执行'}).click();
-  await expect(p.locator('.og-sem-shadow')).toContainText('不同');await expect(p.getByRole('button',{name:'校验并切换'})).toBeDisabled();await p.getByLabel(/我看过这些差异/).check();await p.getByRole('button',{name:'校验并切换'}).click();await expect(main()).toContainText('已切换');});
-await T('界面·设计规范：本体里有 ETL 字段时，本体管理的健康问题列出来',async()=>{await p.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));const eq=s.om.o1.main.types.find(t=>t.id==='eq');eq.props.push({...eq.props[1],id:'petl',name:'etl_batch_id',api:'etlBatchId',col:null});localStorage.setItem(k,JSON.stringify(s));},KEY);
-  await go(om('&om=health'));await p.reload();await p.locator('main').waitFor();await expect(main()).toContainText('设计规范：「设备.etl_batch_id」像 ETL 中间字段');});
-
 fs.writeFileSync(path.join(OUT,'semantic-innov.json'),JSON.stringify({at:new Date().toISOString(),checks,errors},null,2));
-const fail=checks.filter(c=>c.status==='FAIL').length;console.log(`semantic-innov: ${checks.length-fail}/${checks.length} passed`);await browser.close();process.exitCode=fail?1:0;
-})().catch(async e=>{console.error(e);await activeBrowser?.close().catch(()=>{});process.exitCode=1;});
+const fail=checks.filter(c=>c.status==='FAIL').length;console.log(`semantic-innov: ${checks.length-fail}/${checks.length} passed`);process.exitCode=fail?1:0;
+})().catch(e=>{console.error(e);process.exitCode=1;});

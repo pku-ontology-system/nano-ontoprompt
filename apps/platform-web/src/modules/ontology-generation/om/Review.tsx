@@ -6,7 +6,7 @@ import { Button, Modal } from '../../../ui';
 import { Icon } from './icons';
 import { Pill } from '../bits';
 import { useOm, ops } from './ops';
-import { aiClosure, check, conflicts, diff, KIND_CN, propName, REVIEWERS, ME, now, type Branch, type Change, type OType, type Snap } from './model';
+import { aiClosure, check, diff, KIND_CN, propName, ME, now, type Branch, type Change, type OType, type Snap } from './model';
 import { useApp } from '../../../context';
 import type { Go } from './Manager';
 import { appsOf, bump, countByKind, curSemver, downstream, impactGraph, semverOf } from '../sem/innov';
@@ -69,74 +69,8 @@ export function BranchDialog({ onClose, onDone }: { onClose: () => void; onDone:
   </Modal>;
 }
 
-const STATE_CN: Record<Branch['state'], [string, 'live' | 'warn' | 'ok' | 'gray']> = { open: ['编辑中', 'live'], review: ['审阅中', 'warn'], merged: ['已合并', 'ok'], closed: ['已关闭', 'gray'] };
-export function Proposals({ go }: { go: Go }) {
-  const { m } = useOm();
-  return <div className="og-om-list"><div className="og-om-list-h"><h2>提案</h2><em className="num">{m.branches.length}</em></div>
-    {m.branches.length ? <table className="og-om-table"><thead><tr><th>提案 / 分支</th><th>状态</th><th>改动</th><th>审阅人</th><th>发起</th></tr></thead><tbody>{m.branches.map(b => <tr key={b.id} onClick={() => go('p:' + b.id)}>
-      <td><b>{b.prop?.title || b.name}</b><div className="sub">分支「{b.name}」{b.ai ? ' · AI 起草' : ''}</div></td><td><Pill kind={STATE_CN[b.state][1]}>{STATE_CN[b.state][0]}</Pill></td><td className="num">{diff(b.base, b.snap).length}</td><td>{b.prop?.reviewers.join('、') || '—'}</td><td>{b.by} · {b.at}</td></tr>)}</tbody></table>
-      : <p className="sub">还没有提案。新建分支、改完保存后，在这里发提案。</p>}</div>;
-}
-
-export function ProposalPage({ id, go }: { id: string; go: Go }) {
-  const { m, edit } = useOm(); const b = m.branches.find(x => x.id === id);
-  const [title, setTitle] = useState(''); const [desc, setDesc] = useState(''); const [rv, setRv] = useState<string[]>(['卢悦阳']); const [note, setNote] = useState('');
-  if (!b) return <div className="og-om-list"><h2>没有这个提案</h2><Button onClick={() => go('proposals')}>回到提案</Button></div>;
-  const cs = diff(b.base, b.snap); const unsaved = diff(b.snap, b.work).length;
-  const v = b.prop?.verdict || {}; const nOk = cs.filter(c => v[c.key] === 'ok').length;
-  const cf = b.state === 'review' ? conflicts(m, b) : []; const blk = b.state === 'review' ? ops.blockers(m, b) : [];
-  const stage = b.state === 'open' ? 0 : b.state === 'review' ? 1 : 2;
-  const upd = (fn: (bb: Branch) => void) => edit(x => { const bb = x.branches.find(y => y.id === id); if (bb) fn(bb); });
-  return <div className="og-om-prop">
-    <div className="og-om-th"><span className="og-om-ticon lg" style={{ background: '#2F6CF6' }}><Icon name="GitPullRequest" size={22} /></span>
-      <div className="grow"><h2>{b.prop?.title || '分支「' + b.name + '」'}</h2><div className="sub">分支「{b.name}」· {b.by} · {b.at}{b.ai ? ' · AI 起草' : ''} · <Pill kind={STATE_CN[b.state][1]}>{STATE_CN[b.state][0]}</Pill></div></div>
-      <ol className="og-om-pstep">{['准备', `审阅（${nOk}/${cs.length} 已批准）`, '合并'].map((x, i) => <li key={i} className={i < stage || b.state === 'merged' ? 'done' : i === stage ? 'on' : ''}><span>{i < stage || b.state === 'merged' ? <Icon name="Check" size={12} /> : i + 1}</span>{x}</li>)}</ol>
-    </div>
-    {b.prop?.desc && <p className="og-om-pdesc">{b.prop.desc}</p>}
-    {b.prop?.ai && <div className="og-om-ainote"><p className="og-om-order"><Icon name="ArrowRight" size={13} />起草顺序（按外键）：{b.prop.ai.order.join(' → ')}</p>
-      {b.prop.ai.issues.map(x => <p key={x} className="og-om-msg warn"><Icon name="TriangleAlert" size={13} />校验：{x}</p>)}</div>}
-
-    {b.state === 'open' && <section className="og-om-blk"><div className="og-om-blk-h"><h3>发起提案</h3></div>
-      {unsaved > 0 && <p className="og-om-msg warn"><Icon name="TriangleAlert" size={13} />还有 {unsaved} 处未保存的编辑，不会进入提案。先在底部保存。</p>}
-      {!cs.length ? <p className="sub">分支上还没有保存的改动。</p> : <div className="og-om-form og-om-narrow">
-        <label>标题<input value={title} placeholder={b.name} onChange={e => setTitle(e.target.value)} /></label>
-        <label>说明<textarea rows={2} value={desc} placeholder="改了什么、为什么改" onChange={e => setDesc(e.target.value)} /></label>
-        <div>审阅人<div className="og-om-chips">{REVIEWERS.map(r => <label key={r} className="og-om-check"><input type="checkbox" checked={rv.includes(r)} onChange={e => setRv(e.target.checked ? [...rv, r] : rv.filter(x => x !== r))} />{r}</label>)}</div></div>
-        <div><Button primary disabled={!rv.length} onClick={() => edit(x => { x.cur = id; ops.propose(x, title || b.name, desc, rv); })}>发起提案</Button></div></div>}
-    </section>}
-
-    <section className="og-om-blk"><div className="og-om-blk-h"><h3>改动</h3><em className="num">{cs.length}</em><span className="grow" />{b.state === 'review' && <span className="sub">逐项批准或驳回</span>}</div>
-      <ul className="og-om-chgs">{cs.map(c => { const t = c.kind === 'types' ? c.after as OType | undefined : undefined; const needCheck = !!t && t.origin === 'AI 起草' && !t.checked;
-        return <ChangeRow key={c.key} c={c} snap={c.op === '删除' ? b.base : b.snap} ev={b.prop?.ai?.ev[c.key]}>{b.state === 'review' && <span className="og-om-verdict">
-          {v[c.key] === 'ok' && <Pill kind="ok">已批准</Pill>}{v[c.key] === 'no' && <Pill kind="bad">已驳回</Pill>}
-          <Button disabled={needCheck || v[c.key] === 'ok' || check(b.snap, c).err.length > 0} onClick={() => upd(bb => { bb.prop!.verdict[c.key] = 'ok'; bb.prop!.notes.push({ who: ME, at: now(), text: '批准：' + c.name, key: c.key }); })}>批准</Button>
-          <Button disabled={v[c.key] === 'no'} onClick={() => upd(bb => { bb.prop!.verdict[c.key] = 'no'; bb.prop!.notes.push({ who: ME, at: now(), text: '驳回：' + c.name, key: c.key }); })}>驳回</Button></span>}
-          {b.state === 'review' && needCheck && t && <AiCheck b={b} t={t} />}
-        </ChangeRow>; })}</ul></section>
-
-    {cf.length > 0 && <section className="og-om-blk"><div className="og-om-blk-h"><h3>冲突</h3><em className="num">{cf.length}</em></div>
-      <p className="sub">开分支之后，主干上也改了这些资源。逐个选保留哪边。</p>
-      <ul className="og-om-chgs">{cf.map(k => <li key={k} className="og-om-chg"><div className="og-om-chg-h"><b>{cs.find(c => c.key === k)?.name || k}</b><span className="grow" />
-        {(['main', 'branch'] as const).map(w => <label key={w} className="og-om-check"><input type="radio" name={'cf' + k} checked={b.prop?.resolve[k] === w} onChange={() => upd(bb => { bb.prop!.resolve[k] = w; })} />{w === 'main' ? '保留主干的' : '用分支的'}</label>)}</div></li>)}</ul></section>}
-
-    {b.prop && <section className="og-om-blk"><div className="og-om-blk-h"><h3>审阅记录</h3><span className="sub">审阅人：{b.prop.reviewers.join('、')}</span></div>
-      <ul className="og-om-notes">{b.prop.notes.map((n, i) => <li key={i}><b>{n.who}</b><span className="sub">{n.at}</span>{n.text}</li>)}{!b.prop.notes.length && <li className="sub">还没有审阅意见。</li>}</ul>
-      {b.state === 'review' && <div className="og-om-row"><input aria-label="写评论" value={note} placeholder="写评论" onChange={e => setNote(e.target.value)} /><Button disabled={!note.trim()} onClick={() => { upd(bb => { bb.prop!.notes.push({ who: ME, at: now(), text: note.trim() }); }); setNote(''); }}>评论</Button></div>}
-    </section>}
-
-    {b.state === 'review' && <div className="og-om-mergebar">
-      {blk.length ? <ul>{blk.map(x => <li key={x}><Icon name="CircleAlert" size={13} />{x}</li>)}</ul> : <span><Icon name="CircleCheck" size={14} />全部批准，可以合并。</span>}
-      <span className="grow" />
-      <Button onClick={() => edit(x => { const bb = x.branches.find(y => y.id === id); if (bb) ops.reopen(x, bb); })}>退回修改</Button>
-      <Button onClick={() => { edit(x => { const bb = x.branches.find(y => y.id === id); if (bb) ops.close(x, bb); }); go('proposals'); }}>关闭提案</Button>
-      <Button primary disabled={blk.length > 0} onClick={() => { edit(x => { const bb = x.branches.find(y => y.id === id); if (bb) ops.merge(x, bb); }); go('home'); }}>合并进主干</Button>
-    </div>}
-    {b.state === 'merged' && <p className="og-om-msg ok"><Icon name="CircleCheck" size={14} />已合并进主干。</p>}
-  </div>;
-}
-
 /** AI 起草的类型：审阅时由人核对主键、标题、名称 */
-function AiCheck({ b, t }: { b: Branch; t: OType }) {
+export function AiCheck({ b, t }: { b: Branch; t: OType }) {
   const { edit } = useOm(); const [name, setName] = useState(t.name); const [pk, setPk] = useState(t.pk); const [title, setTitle] = useState(t.title);
   return <div className="og-om-aicheck">
     <div className="og-om-aicheck-h"><Icon name="Sparkles" size={14} /><b>核对 AI 起草的结果</b><span className="sub">核对后才能批准。AI 的猜测：主键「{propName(t, t.pk)}」，标题「{propName(t, t.title)}」</span></div>

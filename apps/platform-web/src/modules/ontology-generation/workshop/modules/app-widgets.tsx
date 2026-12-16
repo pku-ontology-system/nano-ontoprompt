@@ -143,7 +143,7 @@ export function ActionForm({ ontoId, a, obj, onClose, onSubmit }: { ontoId: stri
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(fields.map(({ pa, f }) => [pa.name, f.fixed ? obj : f.p && f.own && x ? x.v[f.p.id] || '' : ''])));
   return <Modal title={a.name} onClose={onClose}>
     <form className="og-wa-form" onSubmit={e => { e.preventDefault(); onSubmit(vals); }}>
-      <p className="og-ws-tip">{a.desc}{a.desc && '。'}改动写进语义层的编辑记录，不改源表。</p>
+      <p className="og-ws-tip">{a.desc}{a.desc && '。'}改动另存为编辑记录，不改源表。</p>
       {fields.map(({ pa, f }) => <label key={pa.name}><span>{pa.name}</span>
         {f.fixed ? <input value={x ? `${x.label}（${obj}）` : obj} readOnly aria-label={pa.name} />
           : pa.base === '枚举' && f.p ? <select aria-label={pa.name} value={vals[pa.name]} onChange={e => setVals({ ...vals, [pa.name]: e.target.value })}>
