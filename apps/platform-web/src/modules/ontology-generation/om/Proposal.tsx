@@ -3,7 +3,7 @@
    提案页：左栏换成提案自己的导航（概览、预览状态、审阅改动、变更日志）；概览有三步状态、任务和审阅人两张卡片、本分支上的改动；
    审阅改动逐项看字段前后对比，逐项批准或驳回；变更日志按时间列出分支上发生的事。
    底部分支栏：当前分支、改动数、查看提案，随时切换分支。分支落后主干时可以「从主干更新」。 */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../../ui';
 import { useApp } from '../../../context';
 import { Icon } from './icons';
@@ -125,7 +125,26 @@ export function ProposalNav({ id, go }: { id: string; go: Go }) {
 export function ProposalView({ id, go }: { id: string; go: Go }) {
   const app = useApp(); const { m } = useOm(); const b = m.branches.find(x => x.id === id); const pv = app.params.get('pv') || 'overview';
   if (!b) return <div className="og-om-list"><h2>没有这个提案</h2><Button onClick={() => go('proposals')}>回到提案</Button></div>;
-  return <div className="og-pr">{pv === 'review' ? <ReviewView b={b} go={go} /> : pv === 'preview' ? <PreviewView b={b} go={go} /> : pv === 'log' ? <LogView b={b} /> : <Overview b={b} go={go} />}</div>;
+  return <div className="og-pr-wrap"><div className="og-pr">{pv === 'review' ? <ReviewView b={b} go={go} /> : pv === 'preview' ? <PreviewView b={b} go={go} /> : pv === 'log' ? <LogView b={b} /> : <Overview b={b} go={go} />}</div><CommentRail b={b} /></div>;
+}
+
+/** 右侧评论栏（照 Foundry 提案页右边的 Comments）：收起时是一条竖排的「评论」，展开后看全部评论、写评论，可以针对某一项改动 */
+export const COMMENT_EVT = 'og-pr-comment';
+function CommentRail({ b }: { b: Branch }) {
+  const upd = useUpd(b.id); const [open, setOpen] = useState(false); const [note, setNote] = useState(''); const [key, setKey] = useState('');
+  const cs = diff(b.base, b.snap);
+  useEffect(() => { const f = (e: Event) => { setKey((e as CustomEvent<string>).detail || ''); setOpen(true); }; window.addEventListener(COMMENT_EVT, f); return () => window.removeEventListener(COMMENT_EVT, f); }, []);
+  const notes = (b.prop?.notes || []).filter(n => !/^(批准|驳回)：/.test(n.text));
+  if (!open) return <button type="button" className="og-pr-rail" aria-label="打开评论" onClick={() => setOpen(true)}><Icon name="ClipboardList" size={14} /><span>评论</span>{notes.length > 0 && <em>{notes.length}</em>}</button>;
+  return <aside className="og-pr-comments" aria-label="评论">
+    <div className="og-pr-comments-h"><b>评论</b><em className="num">{notes.length}</em><span className="grow" /><button type="button" className="og-pr-ib" aria-label="收起评论" onClick={() => setOpen(false)}><Icon name="CircleX" size={15} /></button></div>
+    <ul>{notes.map((n, i) => <li key={i}><div className="og-pr-cmh"><Avatar who={n.who} /><b>{n.who}</b><span className="sub">{n.at}</span></div>{n.key && <div className="og-pr-cmk">关于：{cs.find(c => c.key === n.key)?.name || n.key}</div>}<p>{n.text}</p></li>)}
+      {!notes.length && <li className="og-pr-none">还没有评论。</li>}</ul>
+    {b.prop ? <div className="og-pr-cmform"><select aria-label="评论针对" value={key} onChange={e => setKey(e.target.value)}><option value="">整个提案</option>{cs.map(c => <option key={c.key} value={c.key}>{c.name}</option>)}</select>
+      <textarea aria-label="评论内容" rows={3} value={note} placeholder="写评论…" onChange={e => setNote(e.target.value)} />
+      <Button primary disabled={!note.trim()} onClick={() => { upd(bb => { bb.prop!.notes.push({ who: ME, at: now(), text: note.trim(), ...(key ? { key } : {}) }); }); setNote(''); }}>发表评论</Button></div>
+      : <p className="sub og-pr-cmform">发起提案后可以评论。</p>}
+  </aside>;
 }
 
 function useUpd(id: string) { const { edit } = useOm(); return (fn: (b: Branch, m: Parameters<Parameters<typeof edit>[0]>[0]) => void) => edit(x => { const bb = x.branches.find(y => y.id === id); if (bb) fn(bb, x); }); }
@@ -204,6 +223,19 @@ function Propose({ b, unsaved, n }: { b: Branch; unsaved: number; n: number }) {
   </section>;
 }
 
+/** 任务标题里的一句话摘要：第一处字段变化的「旧 → 新」，其余算个数 */
+function Summary({ c, s }: { c: Change; s: Snap }) {
+  const rows = fieldDiff(c, s).flatMap(x => x.rows); const r = rows[0];
+  if (!r || c.op !== '修改') return null;
+  return <span className="og-pr-sum"><span className="k">{r.k}</span>{r.tag === '新增' ? <ins>{r.b}</ins> : r.tag === '已删除' ? <del>{r.a}</del> : <><del>{r.a}</del><ins>{r.b}</ins></>}{rows.length > 1 && <em>等 {rows.length} 处</em>}</span>;
+}
+/** 邀请审阅人（照 Foundry 的 Invite reviewers） */
+function InviteMenu({ b }: { b: Branch }) {
+  const upd = useUpd(b.id); const [open, setOpen] = useState(false); const rest = REVIEWERS.filter(r => !b.prop?.reviewers.includes(r));
+  return <span className="og-om-menu"><Button onClick={() => setOpen(!open)}><Icon name="Plus" size={14} />邀请审阅人<Icon name="ChevronDown" size={13} /></Button>
+    {open && <div className="og-om-pop right" role="menu">{rest.length ? rest.map(r => <button key={r} type="button" role="menuitem" onClick={() => { upd(bb => { bb.prop!.reviewers.push(r); bb.prop!.notes.push({ who: ME, at: now(), text: '指派审阅人：' + r }); }); setOpen(false); }}><Avatar who={r} /><span>{r}</span></button>) : <div className="og-om-none">审阅人都已邀请</div>}</div>}</span>;
+}
+
 function ReviewView({ b, go }: { b: Branch; go: Go }) {
   const { m } = useOm(); const upd = useUpd(b.id); const [fold, setFold] = useState<Record<string, boolean>>({});
   const cs = diff(b.base, b.snap); const v = b.prop?.verdict || {}; const cf = b.state === 'review' ? conflicts(m, b) : [];
@@ -212,15 +244,16 @@ function ReviewView({ b, go }: { b: Branch; go: Go }) {
   const live = b.state === 'review';
   return <>
     <section className="og-pr-card"><div className="og-pr-card-h"><h3>审阅改动</h3><span className="sub">{live ? '逐项看前后对比，再批准或驳回' : b.state === 'open' ? '发起提案后才能审阅' : '这个提案已经结束'}</span><span className="grow" />
-      {live && <><Button onClick={() => set(cs.filter(c => v[c.key] !== 'no').map(c => c.key), 'no')}><Icon name="CircleX" size={14} />全部驳回</Button>
-        <Button primary onClick={() => set(cs.filter(c => v[c.key] !== 'ok' && ok(c)).map(c => c.key), 'ok')}><Icon name="Check" size={14} />全部批准</Button></>}</div>
-      <p className="og-pr-hint">{live ? '可以由你审阅的改动' : '改动'}（{cs.length}）</p>
+      {live && <><InviteMenu b={b} />
+        <button type="button" className="og-pr-reject" onClick={() => set(cs.filter(c => v[c.key] !== 'no').map(c => c.key), 'no')}><Icon name="CircleX" size={14} />驳回全部</button>
+        <button type="button" className="og-pr-approve" onClick={() => set(cs.filter(c => v[c.key] !== 'ok' && ok(c)).map(c => c.key), 'ok')}><Icon name="Check" size={14} />批准全部</button></>}</div>
+      <p className="og-pr-hint">{live ? '可以由你审阅的改动' : '改动'}（{cs.length}）{live && <span className="sub"> · 已批准 {cs.filter(c => v[c.key] === 'ok').length}，已驳回 {cs.filter(c => v[c.key] === 'no').length}</span>}</p>
       <ul className="og-pr-tasks">{cs.map(c => { const t = c.kind === 'types' ? c.after as OType | undefined : undefined; const r = check(c.op === '删除' ? b.base : b.snap, c); const folded = fold[c.key];
         return <li key={c.key} className={'og-pr-task ' + (v[c.key] || '')}>
           <div className="og-pr-task-h">{v[c.key] ? <Pill kind={v[c.key] === 'ok' ? 'ok' : 'bad'}>{v[c.key] === 'ok' ? '已批准' : '已驳回'}</Pill> : <Pill kind="gray">待审阅</Pill>}
-            <Icon name={KIND_ICON[c.kind]} size={15} /><b>{c.name}</b><Pill kind={OP_TAG[c.op][1]}>{OP_TAG[c.op][0]}</Pill><span className="sub">{KIND_CN[c.kind]}</span><span className="grow" />
+            <Icon name={KIND_ICON[c.kind]} size={15} /><b>{c.name}</b><Pill kind={OP_TAG[c.op][1]}>{OP_TAG[c.op][0]}</Pill><span className="sub">{KIND_CN[c.kind]}</span><Summary c={c} s={c.op === '删除' ? b.base : b.snap} /><span className="grow" />
             {live && <span className="og-pr-your">你的审阅：<Button disabled={!ok(c) || v[c.key] === 'ok'} onClick={() => set([c.key], 'ok')}>批准</Button><Button disabled={v[c.key] === 'no'} onClick={() => set([c.key], 'no')}>驳回</Button></span>}
-            <span className="og-pr-cm" title="评论数"><Icon name="ClipboardList" size={13} />{(b.prop?.notes || []).filter(n => n.key === c.key).length}</span>
+            <button type="button" className="og-pr-cm" title="评论这一项" aria-label={'评论 ' + c.name} onClick={() => window.dispatchEvent(new CustomEvent(COMMENT_EVT, { detail: c.key }))}><Icon name="ClipboardList" size={13} />{(b.prop?.notes || []).filter(n => n.key === c.key && !/^(批准|驳回)：/.test(n.text)).length}</button>
             <button type="button" className={'og-pr-ib' + (folded ? '' : ' on')} aria-label={'收起 ' + c.name} onClick={() => setFold({ ...fold, [c.key]: !folded })}><Icon name="ChevronDown" size={14} /></button></div>
           {!folded && <DiffView c={c} s={c.op === '删除' ? b.base : b.snap} />}
           {r.err.map((e, i) => <div key={i} className="og-om-msg err"><Icon name="CircleX" size={13} />{e}</div>)}
@@ -286,6 +319,7 @@ export function BranchBar({ go, onNewBranch, menu }: { go: Go; onNewBranch: () =
     <span className="grow" />
     {menu}
     <span className="og-pr-bar-n" title={`已保存 ${saved} 处，未保存 ${unsaved} 处`}><Icon name="Package" size={14} />{saved + unsaved}</span>
+    {b?.state === 'review' && <button type="button" className={'og-pr-bar-merge' + (ops.blockers(m, b).length ? '' : ' ready')} title={ops.blockers(m, b).length ? '还不能合并：' + ops.blockers(m, b)[0] : '可以合并'} aria-label="合并状态" onClick={() => go('p:' + b.id, { pv: 'review' })}><Icon name="GitPullRequest" size={14} /></button>}
     {b ? <button type="button" className="og-pr-bar-btn" onClick={() => go('p:' + b.id)}>{b.prop ? '查看提案' : '发起提案'}<Icon name="ExternalLink" size={13} /></button>
       : <button type="button" className="og-pr-bar-btn" onClick={onNewBranch}><Icon name="Plus" size={13} />新建分支</button>}
   </div>;

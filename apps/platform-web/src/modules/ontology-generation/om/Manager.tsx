@@ -15,6 +15,7 @@ import { TypePage } from './TypePage';
 import { LinkPage, ActionPage, SimplePage } from './ResPages';
 import { SaveBar, BranchDialog } from './Review';
 import { BranchBar, ProposalList, ProposalNav, ProposalView } from './Proposal';
+import { OssieExport } from './OssieExport';
 import { NewDialog, type NewKind } from './Wizards';
 import { appsOf, designLint, usedTypes } from '../sem/innov';
 import './om.css';
@@ -77,6 +78,7 @@ export default function Manager() {
       <div className="og-om-top">
         <div className="og-om-onto"><Icon name="Boxes" size={16} /><b>{o.name}</b></div>
         <TopSearch s={s} go={go} />
+        <OssieExport />
         <BranchMenu go={go} onNewBranch={() => setAskBranch(() => () => undefined)} />
         <NewMenu onPick={startNew} />
       </div>

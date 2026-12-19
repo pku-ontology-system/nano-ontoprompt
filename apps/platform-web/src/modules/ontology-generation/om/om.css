@@ -414,3 +414,36 @@ main[data-route] .og .og-om-filter input { border: 0; min-height: 28px; padding:
 .og-pr-card-h select { width: auto; }
 .og-om-disc { display: flex; flex-direction: column; gap: 22px; }
 .og-om-sec-h h3 { font-size: 15px; }
+/* 提案页：右侧评论栏、红绿审阅按钮、任务摘要 */
+.og-pr-wrap { display: flex; gap: 12px; align-items: flex-start; }
+.og-pr-wrap > .og-pr { flex: 1; min-width: 0; }
+.og-pr-rail { position: sticky; top: 12px; writing-mode: vertical-rl; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 10px 6px; font: inherit; font-size: 13px; color: var(--ink2); cursor: pointer; }
+.og-pr-rail .icon { transform: rotate(90deg); }
+.og-pr-rail em { font-style: normal; writing-mode: horizontal-tb; background: var(--brand); color: #fff; border-radius: 9px; padding: 0 5px; font-size: 11px; }
+.og-pr-rail:hover { border-color: var(--brand); color: var(--brand-d); }
+.og-pr-comments { position: sticky; top: 12px; width: 280px; flex: none; background: #fff; border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; max-height: calc(100vh - 120px); }
+.og-pr-comments-h { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.og-pr-comments ul { list-style: none; margin: 0; padding: 6px 12px; overflow: auto; flex: 1; }
+.og-pr-comments li { padding: 8px 0; border-bottom: 1px solid #f0f2f5; font-size: 13px; }
+.og-pr-comments li p { margin: 4px 0 0 30px; }
+.og-pr-cmh { display: flex; align-items: center; gap: 8px; }
+.og-pr-cmk { margin: 3px 0 0 30px; font-size: 12px; color: var(--brand-d); }
+.og-pr-cmform { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); margin: 0; }
+.og-pr-cmform select, .og-pr-cmform textarea { font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.og-pr-reject, .og-pr-approve { display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 6px; padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 600; color: #fff; cursor: pointer; }
+.og-pr-reject { background: #d1453b; }
+.og-pr-reject:hover { background: #b93a31; }
+.og-pr-approve { background: #1f9d55; }
+.og-pr-approve:hover { background: #198548; }
+.og-pr-sum { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; margin-left: 6px; }
+.og-pr-sum .k { color: var(--mute); }
+.og-pr-sum del { background: #fdecea; color: #a1362c; padding: 0 5px; border-radius: 4px; }
+.og-pr-sum ins { background: #e6f5ec; color: #1d7a4c; padding: 0 5px; border-radius: 4px; text-decoration: none; }
+.og-pr-sum em { font-style: normal; color: var(--mute); }
+.og-pr-cm { border: 0; background: none; cursor: pointer; font: inherit; }
+.og-pr-cm:hover { color: var(--brand-d); }
+.og-pr-bar-merge { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; border: 0; border-radius: 6px; background: #ffffff1a; color: #c9d6ee; cursor: pointer; }
+.og-pr-bar-merge.ready { background: #1f9d55; color: #fff; }
+@media (max-width: 1250px) { .og-pr-comments { position: fixed; right: 16px; top: 80px; z-index: 40; box-shadow: 0 10px 30px #17223833; } }
+.og-om-yaml { margin: 6px 0 10px; padding: 10px 12px; background: #1d2433; color: #dfe6f5; border-radius: 8px; font-size: 12px; line-height: 1.55; max-height: 420px; overflow: auto; white-space: pre; }
+.og-om-yaml { max-width: 100%; box-sizing: border-box; }

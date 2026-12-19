@@ -49,9 +49,10 @@ function nodeImg(k: string, n: number) {
 
 const STYLES: cytoscape.StylesheetJson = [
   { selector: 'node', style: { width: 'data(size)', height: 'data(size)', 'background-color': 'data(color)', 'background-image': 'data(img)', 'background-width': '100%', 'background-height': '100%', 'background-clip': 'none',
-    'border-width': 4, 'border-color': '#FFFFFF', 'border-opacity': .95, label: 'data(name)', 'text-valign': 'bottom', 'text-margin-y': 8, 'font-family': FONT_CY, 'font-size': 14, 'font-weight': 600, color: '#17212B',
+    'border-width': 4, 'border-color': '#FFFFFF', 'border-opacity': .95, label: 'data(name)', 'text-valign': 'bottom', 'text-margin-y': 8, 'font-family': FONT_CY, 'font-size': 15, 'font-weight': 600, color: '#17212B',
+    'text-background-color': '#FFFFFF', 'text-background-opacity': .9, 'text-background-padding': '3px', 'text-background-shape': 'roundrectangle',
     'underlay-color': 'data(color)', 'underlay-opacity': .12, 'underlay-padding': 7, 'underlay-shape': 'ellipse', 'transition-property': 'opacity', 'transition-duration': 200 } },
-  { selector: 'edge', style: { width: 2, 'curve-style': 'bezier', 'line-color': REL_COLOR.decl, 'target-arrow-color': REL_COLOR.decl, 'target-arrow-shape': 'triangle', 'arrow-scale': .9, label: 'data(label)', 'font-family': FONT_CY, 'font-size': 12, color: REL_TEXT.decl,
+  { selector: 'edge', style: { width: 2.4, 'curve-style': 'bezier', 'line-color': REL_COLOR.decl, 'target-arrow-color': REL_COLOR.decl, 'target-arrow-shape': 'triangle', 'arrow-scale': .9, label: 'data(label)', 'font-family': FONT_CY, 'font-size': 13, 'font-weight': 500, color: REL_TEXT.decl,
     'text-background-color': '#FFFFFF', 'text-background-opacity': 1, 'text-background-padding': '3px', 'text-background-shape': 'roundrectangle', 'text-border-width': 1, 'text-border-color': '#E3E8EE', 'text-border-opacity': 1, 'transition-property': 'opacity', 'transition-duration': 200 } },
   { selector: 'edge.inf', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 4], 'line-color': REL_COLOR.inf, 'target-arrow-color': REL_COLOR.inf, color: REL_TEXT.inf } },
   { selector: 'edge.tsr', style: { 'line-color': REL_COLOR.tsr, 'target-arrow-color': REL_COLOR.tsr, color: REL_TEXT.tsr } },
@@ -59,6 +60,10 @@ const STYLES: cytoscape.StylesheetJson = [
   { selector: '.hid', style: { display: 'none' } },
   { selector: 'node.sel', style: { 'underlay-opacity': .35, 'underlay-padding': 10, 'border-color': '#17212B', 'border-width': 3 } },
   { selector: 'edge.sel', style: { width: 3.5 } },
+  // 悬停：点亮这个类型和它的关系，其余淡出
+  { selector: '.fade', style: { opacity: .28 } },
+  { selector: 'node.hov', style: { 'underlay-opacity': .3, 'underlay-padding': 11 } },
+  { selector: 'edge.hov', style: { width: 3.6, 'font-weight': 700, 'text-border-color': '#9FB3D1' } },
 ];
 
 /** 类型太多时只画实例数前 60 的类型（PRD 8.3.7：超过 180 个） */
@@ -140,12 +145,16 @@ export function TypeGraph({ onto, pick, onPick }: ViewProps) {
         <button type="button" className="btn sm" onClick={exportPng}>导出图片</button>
       </div>
       <div className="og-v-canvas og-v-grid">
-        <Cyto elements={elements} styles={STYLES} layout={{ name: 'preset', fit: true, padding: 50 }} options={{ minZoom: .3, maxZoom: 2.5 }} label="类型图"
+        <Cyto elements={elements} styles={STYLES} layout={{ name: 'preset', fit: true, padding: 36 }} options={{ minZoom: .3, maxZoom: 2.5 }} label="类型图"
           onReady={cy => {
             cyRef.current = cy;
             cy.on('tap', 'node', e => emit.current({ k: e.target.id() }));
             cy.on('tap', 'edge', e => emit.current({ rel: e.target.id() }));
             cy.on('tap', e => { if (e.target === cy) emit.current(null); });
+            cy.on('mouseover', 'node', e => { const lit = e.target.closedNeighborhood(); cy.batch(() => { cy.elements().not(lit).addClass('fade'); lit.addClass('hov'); }); cy.container()!.style.cursor = 'pointer'; });
+            cy.on('mouseout', 'node', () => { cy.batch(() => cy.elements().removeClass('fade hov')); cy.container()!.style.cursor = ''; });
+            cy.on('mouseover', 'edge', e => { const lit = e.target.union(e.target.connectedNodes()); cy.batch(() => { cy.elements().not(lit).addClass('fade'); lit.addClass('hov'); }); });
+            cy.on('mouseout', 'edge', () => cy.batch(() => cy.elements().removeClass('fade hov')));
             // 新建的图总是固定位置；当前是力导时由布局 effect 重新排一次
             setReady(x => x + 1); prevLayout.current = 'fixed';
             return () => { if (cyRef.current === cy) cyRef.current = null; };

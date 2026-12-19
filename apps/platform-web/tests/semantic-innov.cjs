@@ -7,7 +7,7 @@ const test=async(name,fn,p)=>{const before=errors.length;try{await fn();assert.d
 
 // ---------- 纯函数（Node） ----------
 fs.mkdirSync(TMP,{recursive:true});const entry=path.join(TMP,'entry.ts');
-fs.writeFileSync(entry,["export * as I from '"+SRC+"/sem/innov';","export * as C from '"+SRC+"/sem/compile';","export * as A from '"+SRC+"/sem/ask';","export * as M from '"+SRC+"/sem/model';","export * as OM from '"+SRC+"/om/model';"].join('\n'));
+fs.writeFileSync(entry,["export * as I from '"+SRC+"/sem/innov';","export * as C from '"+SRC+"/sem/compile';","export * as A from '"+SRC+"/sem/ask';","export * as M from '"+SRC+"/sem/model';","export * as OM from '"+SRC+"/om/model';","export * as OS from '"+SRC+"/om/ossie';"].join('\n'));
 const {build}=require('rolldown');await build({input:entry,output:{file:path.join(TMP,'bundle.cjs'),format:'cjs'},logLevel:'silent'});const X=require(path.join(TMP,'bundle.cjs'));
 const O=()=>({id:'o1',name:'工厂设备本体',src:['dp'],types:['line','eq','point','wo','mt','staff','event'],modes:['basic','ts'],dynamic:true,created:'',updated:'',ver:12,extra:{},delta:{},custom:{},customRels:[],drift:'open',links:{},feed:[],versions:[]});
 const ctx=()=>{const o=O();const s=X.OM.fresh(o).main;const se=X.M.initSem(o,s);return {o,s,se};};
@@ -64,6 +64,13 @@ await test('I-10 写回：动作声明写回后进投递箱；表达式映射拒
   se.maps.find(m=>m.t==='eq').props.find(p=>p.prop===st).expr="CASE WHEN status = 'A' THEN 'B' ELSE status END";X.M.runAction(se,s,o,a,'EQ006',{[a.params.find(p=>/状态/.test(p.name)).name]:'关注'});assert.equal(se.outbox[0].state,'拒绝');assert.equal(se.outbox[0].code,'NOT_REVERSIBLE');
   for(let i=0;i<3;i++)X.M.deliver(se);assert.equal(se.outbox.find(x=>x.code!=='NOT_REVERSIBLE').state,'已送达');});
 
+await test('导出 Apache Ossie：语义模型、本体、映射三份 YAML，映射里引用的概念和关系都在本体里（可导入 NVIDIA Auto Ontology）',async()=>{const {o,s}=ctx();const f=X.OS.ossieFiles(o,s);assert.deepEqual(f.map(x=>x[0].split('.').slice(1).join('.')),['semantic_model.yaml','ontology.yaml','mapping.yaml']);
+  fs.writeFileSync(path.join(TMP,'ossie-sample.yaml'),f.map(x=>'# '+x[0]+'\n'+x[1]).join('\n---\n'));const [sm,on,mp]=f.map(x=>x[1]);for(const y of [sm,on,mp]){assert.match(y,/^version: "0\.3\.0\.dev0"/);assert.ok(!/\t/.test(y),'不用制表符');}
+  assert.match(sm,/- name: DWD_EQUIPMENT\n {4}description: "[^"]+"\n {4}source: "dwd_equipment"\n {4}primary_key: \[ EQUIP_ID \]/);
+  const concepts=new Set([...on.matchAll(/^  - name: (\w+)$/gm)].map(x=>x[1]));assert.ok(concepts.has('Equipment'));
+  const used=[...mp.matchAll(/concept: (\w+)/g)].map(x=>x[1]);assert.ok(used.length>5);used.forEach(c=>assert.ok(concepts.has(c),'映射里的 '+c+' 在本体里'));
+  assert.match(on,/identify_by: \[ \w+ \]/);assert.match(on,/verbalizes:\n {10}- "\{WorkOrder\} 针对 \{Equipment\}"/);assert.match(mp,/relationship: toEquipment\n {12}object_mapping:\n {14}concept: Equipment\n {14}referent_mappings:/);
+});
 fs.writeFileSync(path.join(OUT,'semantic-innov.json'),JSON.stringify({at:new Date().toISOString(),checks,errors},null,2));
 const fail=checks.filter(c=>c.status==='FAIL').length;console.log(`semantic-innov: ${checks.length-fail}/${checks.length} passed`);process.exitCode=fail?1:0;
 })().catch(e=>{console.error(e);process.exitCode=1;});
